@@ -191,6 +191,34 @@
   #bombBtn:active { transform: scale(0.9); }
   #bombBtn.disabled { opacity: 0.3; box-shadow: none; }
 
+  #mineBtn {
+    position: fixed;
+    bottom: max(112px, calc(env(safe-area-inset-bottom) + 112px));
+    right: 140px;
+    width: 58px; height: 58px;
+    border-radius: 50%;
+    background: radial-gradient(circle, rgba(40,45,55,0.95), rgba(12,14,18,0.98));
+    border: 3px solid #ff4444;
+    color: #ff5555;
+    font-size: 26px;
+    line-height: 1;
+    cursor: pointer;
+    z-index: 30;
+    box-shadow: 0 0 22px rgba(255,40,40,0.75);
+    touch-action: manipulation;
+    display: none; align-items: center; justify-content: center;
+  }
+  #mineBtn:active { transform: scale(0.9); }
+  #mineBtn.disabled { opacity: 0.35; box-shadow: none; border-color: #666; color: #888; }
+
+  #freezeFx {
+    position: fixed; inset: 0; pointer-events: none; z-index: 25;
+    opacity: 0; transition: opacity 0.25s ease-out;
+    background: radial-gradient(circle at center, rgba(120,220,255,0) 45%, rgba(110,200,255,0.55) 100%);
+    box-shadow: inset 0 0 120px rgba(150,230,255,0.85);
+  }
+  #freezeFx.on { opacity: 1; transition: opacity 0.08s ease-in; }
+
   #startScreen, #shop, #deathScreen, #pauseScreen {
     position: fixed; inset: 0;
     background: radial-gradient(circle at center, rgba(10,15,40,0.97), rgba(0,0,0,0.99));
@@ -376,10 +404,12 @@
     #aimJoystick { bottom: max(122px, calc(env(safe-area-inset-bottom) + 122px)); right: 16px; }
     #fireBtn { width: 84px; height: 84px; font-size: 30px; right: 18px; }
     #bombBtn { width: 58px; height: 58px; font-size: 24px; right: 112px; }
+    #mineBtn { width: 52px; height: 52px; font-size: 22px; right: 115px; bottom: max(100px, calc(env(safe-area-inset-bottom) + 100px)); }
   }
 
   @media (max-width: 400px) {
     #bombBtn { right: 122px; width: 60px; height: 60px; font-size: 24px; }
+    #mineBtn { right: 124px; width: 54px; height: 54px; font-size: 22px; bottom: max(104px, calc(env(safe-area-inset-bottom) + 104px)); }
     #fireBtn { right: 18px; width: 92px; height: 92px; font-size: 34px; }
     #aimJoystick { right: 18px; }
     #joystick { left: 24px; }
@@ -624,6 +654,8 @@
 </div>
 <div id="fireBtn" style="display:none">🔥</div>
 <div id="bombBtn" style="display:none">💣<span style="position:absolute;bottom:2px;right:8px;font-size:14px;color:#fff" id="bombCount">0</span></div>
+<div id="mineBtn">◉<span style="position:absolute;bottom:1px;right:7px;font-size:13px;color:#fff;font-family:inherit" id="mineCount">0</span></div>
+<div id="freezeFx"></div>
 
 <div id="startScreen">
   <h1>NEON TANK</h1>
@@ -976,6 +1008,8 @@ var AudioEngine = (function() {
   }
 
   function impact(t) {
+    if (!live()) return;
+    t = t || ctx.currentTime;
     var o = ctx.createOscillator(), g = ctx.createGain();
     o.type = 'sine';
     o.frequency.setValueAtTime(90, t);
@@ -1266,6 +1300,46 @@ var AudioEngine = (function() {
     sub.connect(sg); sg.connect(sfxBus); sub.start(t + 0.07); sub.stop(t + 0.34);
   }
 
+  function minePlace() {
+    if (!live()) return;
+    var t = ctx.currentTime;
+    var o = ctx.createOscillator(), g = ctx.createGain(), f = ctx.createBiquadFilter();
+    o.type = 'triangle';
+    o.frequency.setValueAtTime(320, t);
+    o.frequency.exponentialRampToValueAtTime(120, t + 0.09);
+    f.type = 'bandpass'; f.frequency.value = 700; f.Q.value = 2;
+    g.gain.setValueAtTime(0.13, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + 0.14);
+    o.connect(f); f.connect(g); g.connect(sfxBus); g.connect(revSend);
+    o.start(t); o.stop(t + 0.15);
+    var n = ctx.createBufferSource(); n.buffer = noiseBuf;
+    var nf = ctx.createBiquadFilter(); nf.type = 'lowpass'; nf.frequency.value = 1500;
+    var ng = ctx.createGain();
+    ng.gain.setValueAtTime(0.08, t);
+    ng.gain.exponentialRampToValueAtTime(0.001, t + 0.08);
+    n.connect(nf); nf.connect(ng); ng.connect(sfxBus); n.start(t); n.stop(t + 0.1);
+  }
+
+  function freeze() {
+    if (!live()) return;
+    var t = ctx.currentTime;
+    var o = ctx.createOscillator(), g = ctx.createGain(), f = ctx.createBiquadFilter();
+    o.type = 'triangle';
+    o.frequency.setValueAtTime(1600, t);
+    o.frequency.exponentialRampToValueAtTime(260, t + 0.55);
+    f.type = 'highpass'; f.frequency.value = 320;
+    g.gain.setValueAtTime(0.11, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + 0.6);
+    o.connect(f); f.connect(g); g.connect(sfxBus); g.connect(revSend);
+    o.start(t); o.stop(t + 0.62);
+    var n = ctx.createBufferSource(); n.buffer = noiseBuf;
+    var nf = ctx.createBiquadFilter(); nf.type = 'highpass'; nf.frequency.value = 2400;
+    var ng = ctx.createGain();
+    ng.gain.setValueAtTime(0.1, t);
+    ng.gain.exponentialRampToValueAtTime(0.001, t + 0.5);
+    n.connect(nf); nf.connect(ng); ng.connect(sfxBus); n.start(t); n.stop(t + 0.52);
+  }
+
   function pauseSfx(up) {
     if (!live()) return;
     var t = ctx.currentTime;
@@ -1341,7 +1415,7 @@ var AudioEngine = (function() {
     hurt: hurt, enemyDeath: enemyDeath, rocket: rocket, bossRoar: bossRoar,
     setIntensity: setIntensity, setBoss: setBoss, setTension: setTension,
     wave: wave, combo: combo, burn: burn, impact: impact,
-    rail: rail, pauseSfx: pauseSfx
+    rail: rail, pauseSfx: pauseSfx, minePlace: minePlace, freeze: freeze
   };
 })();
 
@@ -3099,6 +3173,44 @@ function initGame() {
     showToast('⚠️ MINI BOSS: ' + base.name);
   }
 
+  var frostRings = [];
+  function freezePulse(mb) {
+    game.freezeTimer = 2.4;
+    AudioEngine.freeze();
+    if (freezeFx) {
+      freezeFx.classList.add('on');
+      setTimeout(function() { if (freezeFx) freezeFx.classList.remove('on'); }, 950);
+    }
+    var ring = new THREE.Mesh(
+      new THREE.RingGeometry(1, 1.4, 32),
+      new THREE.MeshBasicMaterial({
+        color: 0x9fe8ff, transparent: true, opacity: 0.8,
+        side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false, fog: false
+      })
+    );
+    ring.rotation.x = -Math.PI / 2;
+    ring.position.set(mb.mesh.position.x, 0.5, mb.mesh.position.z);
+    scene.add(enableGlow(ring));
+    frostRings.push({ mesh: ring, life: 0.9 });
+    showToast('❄ ЗАМОРОЗКА — ты замедлен');
+  }
+
+  function updateFrostRings(dt) {
+    for (var i = frostRings.length - 1; i >= 0; i--) {
+      var r = frostRings[i];
+      r.life -= dt;
+      var k = 1 - r.life / 0.9;
+      r.mesh.scale.setScalar(1 + k * 12);
+      r.mesh.material.opacity = 0.8 * (1 - k);
+      if (r.life <= 0) {
+        scene.remove(r.mesh);
+        r.mesh.geometry.dispose();
+        r.mesh.material.dispose();
+        frostRings.splice(i, 1);
+      }
+    }
+  }
+
   function miniBossKilled(mb, index) {
     if (mb.dead) return;
     mb.dead = true;
@@ -3175,6 +3287,42 @@ function initGame() {
         mb.mesh.rotation.y += dt * 0.6;
         mb.mesh.position.y = Math.sin(t * 1.3 + mb.spinPhase) * 0.35;
         mb.core.rotation.y += dt * 2;
+      }
+
+      // ===== ФАЗЫ МИНИ-БОССОВ =====
+      if (mb.kind === 'raider') {
+        if (mb.dashCd === undefined) { mb.dashCd = 2.5; mb.dashState = 0; mb.dashT = 0; mb.dashHit = false; }
+        mb.dashCd -= dt;
+        mb.dashT -= dt;
+        if (mb.dashState === 1) {
+          mb.mesh.scale.setScalar(1 + Math.sin(t * 34) * 0.09);
+          if (mb.dashT <= 0) { mb.dashState = 2; mb.dashT = 0.55; }
+        } else if (mb.dashState === 2) {
+          mb.mesh.position.x += (dx / dd) * 26 * dt;
+          mb.mesh.position.z += (dz / dd) * 26 * dt;
+          if (!mb.dashHit && dd < 2.9) {
+            mb.dashHit = true;
+            shakeTime = Math.max(shakeTime, 0.32);
+            AudioEngine.impact && AudioEngine.impact();
+            if (hurtPlayer(14)) return;
+          }
+          if (mb.dashT <= 0) {
+            mb.dashState = 3; mb.dashT = 0.8;
+            mb.mesh.scale.setScalar(1);
+            mb.dashHit = false;
+          }
+        } else if (mb.dashState === 3) {
+          if (mb.dashT <= 0) { mb.dashState = 0; mb.dashCd = rand(4, 6); }
+        } else if (mb.dashCd <= 0 && dd < 22) {
+          mb.dashState = 1; mb.dashT = 0.6;
+          showToast('⚡ RAIDER: РЫВОК');
+          AudioEngine.combo(2);
+        }
+      }
+      if (mb.kind === 'glacier') {
+        if (mb.frostCd === undefined) mb.frostCd = 7;
+        mb.frostCd -= dt;
+        if (mb.frostCd <= 0 && dd < 24) { mb.frostCd = 9; freezePulse(mb); }
       }
 
       mb.fireCooldown -= dt;
@@ -3323,9 +3471,9 @@ function initGame() {
       x = Math.cos(angle) * dist;
       z = Math.sin(angle) * dist;
     }
-    var types = ['heal', 'coin', 'bomb', 'shield', 'rapid'];
+    var types = ['heal', 'coin', 'bomb', 'shield', 'rapid', 'mine'];
     var type = types[randInt(0, types.length - 1)];
-    var colors = { heal: 0x00ff44, coin: 0xffcc00, bomb: 0xff6600, shield: 0x00aaff, rapid: 0xff00ff };
+    var colors = { heal: 0x00ff44, coin: 0xffcc00, bomb: 0xff6600, shield: 0x00aaff, rapid: 0xff00ff, mine: 0xff3344 };
     var color = colors[type];
     var group = new THREE.Group();
     var box = new THREE.Mesh(
@@ -3348,7 +3496,7 @@ function initGame() {
   }
   var pickupGlowMats = {};
   (function() {
-    var cols = { heal: 0x00ff44, coin: 0xffcc00, bomb: 0xff6600, shield: 0x00aaff, rapid: 0xff00ff };
+    var cols = { heal: 0x00ff44, coin: 0xffcc00, bomb: 0xff6600, shield: 0x00aaff, rapid: 0xff00ff, mine: 0xff3344 };
     for (var k in cols) {
       pickupGlowMats[k] = new THREE.SpriteMaterial({
         map: glowTex, color: cols[k], blending: THREE.AdditiveBlending,
@@ -3360,7 +3508,7 @@ function initGame() {
 
   function spawnPickupAt(pos, type) {
     if (pickups.length >= 90) return;
-    var colors = { heal: 0x00ff44, coin: 0xffcc00, bomb: 0xff6600, shield: 0x00aaff, rapid: 0xff00ff };
+    var colors = { heal: 0x00ff44, coin: 0xffcc00, bomb: 0xff6600, shield: 0x00aaff, rapid: 0xff00ff, mine: 0xff3344 };
     var color = colors[type];
     var group = new THREE.Group();
     var box = new THREE.Mesh(
@@ -3509,6 +3657,8 @@ function initGame() {
     missionsDone: 0,       // счётчик выполненных под-миссий (открывает секретное оружие)
     bossKilled: false,
     bossLevel: 0,
+    mineStock: 0,
+    freezeTimer: 0,
     nextBossAt: 60,
     wave: 1,
     waveTimer: 0,
@@ -3543,6 +3693,7 @@ function initGame() {
       if (p.weapon) game.weapon = p.weapon;
       if (p.weapon2) game.weapon2 = p.weapon2;
       if (p.missionsDone) game.missionsDone = p.missionsDone;
+      if (typeof p.mineStock === 'number') game.mineStock = p.mineStock;
       if (p.armor) game.armor = p.armor;
       if (p.ownedWeapons) game.ownedWeapons = p.ownedWeapons;
       if (p.ownedArmor) game.ownedArmor = p.ownedArmor;
@@ -3564,6 +3715,7 @@ function initGame() {
         weapon: game.weapon,
         weapon2: game.weapon2,
         missionsDone: game.missionsDone,
+        mineStock: game.mineStock,
         armor: game.armor,
         ownedWeapons: game.ownedWeapons,
         ownedArmor: game.ownedArmor,
@@ -3655,6 +3807,9 @@ function initGame() {
   var pickupToast = document.getElementById('pickupToast');
   var bombCountEl = document.getElementById('bombCount');
   var bombBtn = document.getElementById('bombBtn');
+  var mineBtn = document.getElementById('mineBtn');
+  var mineCountEl = document.getElementById('mineCount');
+  var freezeFx = document.getElementById('freezeFx');
   var shopEl = document.getElementById('shop');
   var startEl = document.getElementById('startScreen');
   var deathEl = document.getElementById('deathScreen');
@@ -3890,6 +4045,32 @@ function initGame() {
         }
         shopGrid.appendChild(div);
       });
+
+      // одноразовая покупка: набор мин
+      (function() {
+        var canBuy = game.totalCoins >= MINE_PACK_COST;
+        var div = document.createElement('div');
+        div.className = 'upgrade' + (canBuy ? '' : ' locked');
+        div.innerHTML =
+          '<div class="icon">🧨</div>' +
+          '<div class="info">' +
+            '<div class="name">МИНЫ x3</div>' +
+            '<div class="desc">Оставь на земле — враг наедет и взорвётся</div>' +
+            '<div class="level">В ЗАПАСЕ: ' + (game.mineStock || 0) + '</div>' +
+          '</div>' +
+          '<div class="cost">🪙 ' + MINE_PACK_COST + '</div>';
+        if (canBuy) {
+          div.addEventListener('click', function(e) {
+            e.stopPropagation();
+            if (game.totalCoins < MINE_PACK_COST) return;
+            game.totalCoins -= MINE_PACK_COST;
+            game.mineStock = (game.mineStock || 0) + 3;
+            saveProgress();
+            renderShop();
+          });
+        }
+        shopGrid.appendChild(div);
+      })();
     } else if (currentTab === 'tank') {
       // Секция: оружие
       WEAPONS_DATA.forEach(function(w) {
@@ -4256,6 +4437,22 @@ function initGame() {
     if (document.hidden) { fireBtnPressed = false; fireTouchId = null; joyEnd(); aimEnd(); }
   });
 
+  function hurtPlayer(amount) {
+    if (game.shieldTime > 0) {
+      spawnExplosion(tank.position.clone().setY(1), 0x00aaff, 1.6);
+      return false;
+    }
+    game.hp -= amount;
+    missionBreak();
+    AudioEngine.hurt();
+    spawnExplosion(tank.position.clone().setY(1), 0xff0000, 1.6);
+    hitFlash.classList.add('active');
+    setTimeout(function() { hitFlash.classList.remove('active'); }, 100);
+    shakeTime = Math.max(shakeTime, 0.2);
+    if (game.hp <= 0) { playerDied(); return true; }
+    return false;
+  }
+
   function useBomb() {
     if (game.state !== 'playing' || game.bombs <= 0) return;
     game.bombs--;
@@ -4296,6 +4493,125 @@ function initGame() {
   bombBtn.addEventListener('touchstart', function(e) { e.preventDefault(); }, { passive: false });
   bindClick(bombBtn, useBomb);
 
+  // ===== МИНЫ =====
+  var mines = [];
+  var MINE_PACK_COST = 70;
+  var mineGeo = new THREE.CylinderGeometry(0.62, 0.76, 0.22, 12);
+  var mineBodyMat = new THREE.MeshStandardMaterial({ color: 0x2b3038, metalness: 0.95, roughness: 0.35 });
+  var mineLedMat = new THREE.MeshBasicMaterial({ color: 0xff2222, fog: false });
+  var mineHaloMat = new THREE.SpriteMaterial({
+    map: glowTex, color: 0xff3322, blending: THREE.AdditiveBlending,
+    transparent: true, depthWrite: false, opacity: 0.8
+  });
+
+  function updateMineTag() {
+    var n = Math.max(0, game.mineStock || 0);
+    if (mineCountEl) mineCountEl.textContent = n;
+    mineBtn.classList.toggle('disabled', n <= 0);
+  }
+
+  function placeMine() {
+    if (game.state !== 'playing') return;
+    if ((game.mineStock || 0) <= 0) { showToast('🧨 Нет мин — купи в магазине'); return; }
+    if (mines.length >= 8) { showToast('🧨 Максимум 8 мин'); return; }
+    game.mineStock--;
+    updateMineTag();
+    saveProgress();
+    var g = new THREE.Group();
+    var body = new THREE.Mesh(mineGeo, mineBodyMat);
+    body.position.y = 0.1;
+    body.castShadow = true;
+    g.add(body);
+    var led = new THREE.Mesh(new THREE.SphereGeometry(0.16, 8, 6), mineLedMat);
+    led.position.y = 0.28;
+    g.add(led);
+    var halo = new THREE.Sprite(mineHaloMat.clone());
+    halo.scale.setScalar(1.1);
+    halo.position.y = 0.34;
+    g.add(halo);
+    // красный круг-«ловушка» на земле, чтобы зону было видно
+    var zone = new THREE.Mesh(
+      new THREE.RingGeometry(1.15, 1.4, 20),
+      new THREE.MeshBasicMaterial({
+        color: 0xff0033, transparent: true, opacity: 0.6,
+        side: THREE.DoubleSide, depthWrite: false, fog: false
+      })
+    );
+    zone.rotation.x = -Math.PI / 2;
+    zone.position.y = 0.03;
+    g.add(zone);
+    // ставим позади танка, чтобы мина не пряталась под корпусом
+    g.position.set(tank.position.x - Math.sin(tank.rotation.y) * 1.8, 0,
+                   tank.position.z - Math.cos(tank.rotation.y) * 1.8);
+    enableGlow(led);
+    scene.add(g);
+    mines.push({ mesh: g, led: led, halo: halo, life: 50, arm: 0.4 });
+    AudioEngine.minePlace();
+  }
+
+  function disposeMine(m, idx) {
+    scene.remove(m.mesh);
+    disposeObject(m.mesh);
+    mines.splice(idx, 1);
+  }
+
+  function explodeMine(m, idx) {
+    var pos = m.mesh.position.clone().setY(0.5);
+    disposeMine(m, idx);
+    spawnExplosion(pos, 0xff6622, 4.2);
+    spawnDebris(pos, 0x555a63, 9, 0.42);
+    AudioEngine.explosion();
+    shakeTime = Math.max(shakeTime, 0.28);
+    // мина своя: игрока не бьёт, только врагов/боссов/мини-боссов
+    blastDamage(pos, 6, 9, null);
+    trees.forEach(function(t) {
+      if (t.hp <= 0) return;
+      var dx = t.x - pos.x, dz = t.z - pos.z;
+      if (dx * dx + dz * dz < 5 * 5) {
+        t.hp = 0; t.respawnTimer = 0;
+        var tp = new THREE.Vector3(t.x, 0, t.z);
+        spawnDebris(tp.clone().setY(1), 0x4a2e1a, 5, 0.5);
+        scene.remove(t.group);
+        game.score += 50;
+      }
+    });
+  }
+
+  function updateMines(dt, t) {
+    for (var i = mines.length - 1; i >= 0; i--) {
+      var m = mines[i];
+      m.life -= dt;
+      m.arm -= dt;
+      var blink = Math.sin(t * 9) > 0 ? 1 : 0.15;
+      m.halo.material.opacity = 0.12 + 0.4 * blink;
+      m.halo.scale.setScalar(0.9 + blink * 0.35);
+      if (m.life <= 0) { disposeMine(m, i); continue; }
+      if (m.arm > 0) continue;
+      var trigger = false;
+      for (var ei = 0; ei < enemies.length; ei++) {
+        var ep = enemies[ei].mesh.position;
+        var ddx = ep.x - m.mesh.position.x, ddz = ep.z - m.mesh.position.z;
+        if (ddx * ddx + ddz * ddz < 2.2) { trigger = true; break; }
+      }
+      if (!trigger) {
+        for (var mi = 0; mi < miniBosses.length; mi++) {
+          var mp2 = miniBosses[mi].mesh.position;
+          var mdx2 = mp2.x - m.mesh.position.x, mdz2 = mp2.z - m.mesh.position.z;
+          if (mdx2 * mdx2 + mdz2 * mdz2 < 6.8) { trigger = true; break; }
+        }
+      }
+      if (!trigger && boss) {
+        var bpx = boss.mesh.position.x - m.mesh.position.x;
+        var bpz = boss.mesh.position.z - m.mesh.position.z;
+        if (bpx * bpx + bpz * bpz < 13) trigger = true;
+      }
+      if (trigger) explodeMine(m, i);
+    }
+  }
+
+  mineBtn.addEventListener('touchstart', function(e) { e.preventDefault(); }, { passive: false });
+  bindClick(mineBtn, placeMine);
+
   // ===== СТАРТ =====
   function startGame() {
     miniBosses.forEach(function(mb) {
@@ -4334,6 +4650,10 @@ function initGame() {
     else if (game.armor === 'heavy') game.maxHp += 150;
     game.hp = game.maxHp;
     game.bombs = 1 + game.upgrades.bomb;
+    mines.forEach(function(mm, mi2) { scene.remove(mm.mesh); disposeObject(mm.mesh); });
+    mines.length = 0;
+    game.freezeTimer = 0;
+    if (freezeFx) freezeFx.classList.remove('on');
     game.rapidFire = 0; game.shieldTime = 0;
     game.fireCooldown = 0;
     game.spawnCooldown = 1;
@@ -4386,6 +4706,8 @@ function initGame() {
     statusBar.style.bottom = mouseMode ? '30px' : '';
     fireBtn.style.display = 'flex';
     bombBtn.style.display = 'flex';
+    mineBtn.style.display = 'flex';
+    updateMineTag();
     statusBar.style.display = 'flex';
     pauseBtnEl.classList.add('show');
     swapCooldown = 0;
@@ -4462,6 +4784,7 @@ function initGame() {
     aimJoystick.style.display = 'none';
     fireBtn.style.display = 'none';
     bombBtn.style.display = 'none';
+    mineBtn.style.display = 'none';
     statusBar.style.display = 'none';
     crosshairEl.style.display = 'none';
     locPanel.style.display = 'none';
@@ -4524,6 +4847,7 @@ function initGame() {
     aimJoystick.style.display = 'none';
     fireBtn.style.display = 'none';
     bombBtn.style.display = 'none';
+    mineBtn.style.display = 'none';
     locPanel.style.display = 'none';
     statusBar.style.display = 'none';
     crosshairEl.style.display = 'none';
@@ -4808,6 +5132,7 @@ function initGame() {
 
     var spdMul = 1 + game.upgrades.speed * 0.2;
     if (game.armor === 'heavy') spdMul *= 0.85;
+    if (game.freezeTimer > 0) { game.freezeTimer -= dt; spdMul *= 0.45; }
     var moveSpd = 8 * spdMul * slowMul;
 
     var dirX = inputX * moveSpd;
@@ -5132,6 +5457,8 @@ function initGame() {
     }
 
     updateMiniBosses(dt, animTime);
+    updateMines(dt, animTime);
+    updateFrostRings(dt);
 
     // ===== БОСС =====
     if (boss) {
@@ -5238,20 +5565,10 @@ function initGame() {
       var tdy = eb.mesh.position.y - 1;
       var ebHit = segDist(tank.position.x, tank.position.z, ebPrevX, ebPrevZ, eb.mesh.position.x, eb.mesh.position.z) < 1.7 && Math.abs(tdy) < 1.3;
       if (ebHit) {
-        if (game.shieldTime > 0) {
-          spawnExplosion(eb.mesh.position.clone(), 0x00aaff, 1.5);
-        } else {
-          game.hp -= (eb.damage || 10);
-          missionBreak();
-          AudioEngine.hurt();
-          spawnExplosion(eb.mesh.position.clone(), 0xff0000, 1.5);
-          hitFlash.classList.add('active');
-          setTimeout(function() { hitFlash.classList.remove('active'); }, 100);
-          shakeTime = 0.2;
-        }
+        if (game.shieldTime > 0) spawnExplosion(eb.mesh.position.clone(), 0x00aaff, 1.5);
         scene.remove(eb.mesh);
         enemyBullets.splice(ebi, 1);
-        if (game.hp <= 0) { playerDied(); return; }
+        if (game.shieldTime <= 0 && hurtPlayer(eb.damage || 10)) return;
         continue;
       }
       if (eb.life <= 0) { scene.remove(eb.mesh); enemyBullets.splice(ebi, 1); }
@@ -5301,6 +5618,11 @@ function initGame() {
         } else if (pk.type === 'rapid') {
           game.rapidFire = 6;
           showToast('🔥 RAPID FIRE 6s');
+        } else if (pk.type === 'mine') {
+          game.mineStock = (game.mineStock || 0) + 2;
+          updateMineTag();
+          saveProgress();
+          showToast('🧨 +2 МИНЫ');
         }
         spawnExplosion(pk.mesh.position.clone(), 0x00ffff, 1.5);
         scene.remove(pk.mesh);
