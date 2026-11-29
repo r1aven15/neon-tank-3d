@@ -3,11 +3,16 @@
 Браузерная 3D-игра на Three.js: танковый выживач с волнами врагов, боссами, магазином и апгрейдами.
 
 **Играть:** https://r1aven15.github.io/neon-tank-3d/
-**Android APK:** [v1.8](https://github.com/r1aven15/neon-tank-3d/releases/download/v1.8/neon-tank-3d.apk) · [всегда свежий с сайта](https://r1aven15.github.io/neon-tank-3d/neon-tank-3d.apk) · [все релизы](https://github.com/r1aven15/neon-tank-3d/releases)
+**Android APK:** [v1.9](https://github.com/r1aven15/neon-tank-3d/releases/download/v1.9/neon-tank-3d.apk) · [всегда свежий с сайта](https://r1aven15.github.io/neon-tank-3d/neon-tank-3d.apk) · [все релизы](https://github.com/r1aven15/neon-tank-3d/releases)
 
 | Игра | APK |
 |---|---|
 | ![QR игра](qr-game.png) | ![QR APK](qr-apk.png) |
+
+## v1.9 — рулетка сундука и прокачка дрона
+- 🎁 **Рулетка сундука**: при подборе игра ставится на паузу и показывает 3 случайных приза — ребёнок выбирает один (монеты / мины / бомбы / HP / щит / rapid)
+- 🤖 **Дрон 3 уровня**: ур.1 — стреляет, ур.2 — вдвое чаще и урон +1, ур.3 — второй дрон и самонаводящиеся ракеты
+- 💰 Цены: 600 / 500 / 900, уровень хранится в сохранении
 
 ## v1.8 — детский апдейт: звёзды, дрон, сундуки, гонка
 - ⭐ **Звёзды за забег**: 1/2/3 звезды по счёту (800 / 2500), лучший результат копится
@@ -102,7 +107,7 @@
 - ПК: WASD/стрелки, мышь — прицел, ЛКМ — огонь, Пробел — бомба
 
 ## APK
-- Android 6+, ~263 КБ, работает офлайн (Three.js зашит в ассеты)
+- Android 6+, ~268 КБ, работает офлайн (Three.js зашит в ассеты)
 - WebView-обёртка: `android/src/dev/r1aven15/neontank/MainActivity.java`
 - Сборка без Gradle: `cd android && ANDROID_HOME=/opt/android-sdk ./build_apk.sh`
 - Keystore: `android/neontank.keystore` (пароль `neontank`) — обновления ставятся поверх

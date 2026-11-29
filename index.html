@@ -219,6 +219,39 @@
   }
   #freezeFx.on { opacity: 1; transition: opacity 0.08s ease-in; }
 
+  #chestScreen {
+    position: fixed; inset: 0;
+    background: radial-gradient(circle at center, rgba(40,25,0,0.96), rgba(0,0,0,0.99));
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    z-index: 120; padding: 20px 16px; gap: 14px;
+    padding-top: max(20px, env(safe-area-inset-top));
+    padding-bottom: max(20px, env(safe-area-inset-bottom));
+  }
+  #chestScreen.hidden { display: none; }
+  #chestScreen h2 {
+    color: #ffd24a; font-size: 28px; letter-spacing: 5px;
+    text-shadow: 0 0 26px rgba(255,200,0,0.85); margin: 0;
+  }
+  #chestCards { display: flex; flex-direction: column; gap: 12px; width: 100%; max-width: 420px; }
+  .chestCard {
+    display: flex; align-items: center; gap: 14px;
+    padding: 16px;
+    border-radius: 16px;
+    border: 2px solid rgba(255,210,74,0.55);
+    background: linear-gradient(135deg, rgba(40,30,10,0.95), rgba(18,14,6,0.95));
+    box-shadow: 0 0 24px rgba(255,190,0,0.25);
+    cursor: pointer; touch-action: manipulation;
+    transition: transform 0.12s ease, box-shadow 0.12s ease;
+    animation: chestIn 0.35s ease-out both;
+  }
+  .chestCard:nth-child(2) { animation-delay: 0.08s; }
+  .chestCard:nth-child(3) { animation-delay: 0.16s; }
+  @keyframes chestIn { from { opacity: 0; transform: translateY(18px) scale(0.94); } to { opacity: 1; transform: none; } }
+  .chestCard:active { transform: scale(0.96); box-shadow: 0 0 40px rgba(255,210,0,0.6); }
+  .chestCard .cIcon { font-size: 34px; width: 46px; text-align: center; }
+  .chestCard .cName { color: #fff; font-weight: 800; font-size: 15px; letter-spacing: 1px; }
+  .chestCard .cDesc { color: #bbb; font-size: 12px; margin-top: 2px; }
+
   #startScreen, #shop, #deathScreen, #pauseScreen {
     position: fixed; inset: 0;
     background: radial-gradient(circle at center, rgba(10,15,40,0.97), rgba(0,0,0,0.99));
@@ -704,6 +737,12 @@
 <div id="bombBtn" style="display:none">💣<span style="position:absolute;bottom:2px;right:8px;font-size:14px;color:#fff" id="bombCount">0</span></div>
 <div id="mineBtn">◉<span style="position:absolute;bottom:1px;right:7px;font-size:13px;color:#fff;font-family:inherit" id="mineCount">0</span></div>
 <div id="freezeFx"></div>
+
+<div id="chestScreen" class="hidden">
+  <h2>🎁 СУНДУК</h2>
+  <div style="color:#0ff;font-size:12px;letter-spacing:2px">ВЫБЕРИ ОДИН ПРИЗ</div>
+  <div id="chestCards"></div>
+</div>
 
 <div id="startScreen">
   <h1>NEON TANK</h1>
@@ -3739,6 +3778,7 @@ function initGame() {
     reviveUsed: false,
     bestStars: 0,
     petOwned: false,
+    droneLevel: 0,
     paint: 0,                // 0 = без покраски
     chapter: 1,
     nextBossAt: 60,
@@ -3778,6 +3818,9 @@ function initGame() {
       if (typeof p.mineStock === 'number') game.mineStock = p.mineStock;
       if (typeof p.bestStars === 'number') game.bestStars = p.bestStars;
       if (p.petOwned) game.petOwned = true;
+      if (typeof p.droneLevel === 'number') game.droneLevel = p.droneLevel;
+      else if (game.petOwned) game.droneLevel = 1;
+      if (game.droneLevel > 0) game.petOwned = true;
       if (typeof p.paint === 'number') game.paint = p.paint;
       if (p.armor) game.armor = p.armor;
       if (p.ownedWeapons) game.ownedWeapons = p.ownedWeapons;
@@ -3803,6 +3846,7 @@ function initGame() {
         mineStock: game.mineStock,
         bestStars: game.bestStars,
         petOwned: game.petOwned,
+        droneLevel: game.droneLevel,
         paint: game.paint,
         armor: game.armor,
         ownedWeapons: game.ownedWeapons,
@@ -3904,6 +3948,8 @@ function initGame() {
   var raceBarEl = document.getElementById('raceBar');
   var modeSurvBtn = document.getElementById('modeSurv');
   var modeRaceBtn = document.getElementById('modeRace');
+  var chestEl = document.getElementById('chestScreen');
+  var chestCardsEl = document.getElementById('chestCards');
   var shopEl = document.getElementById('shop');
   var startEl = document.getElementById('startScreen');
   var deathEl = document.getElementById('deathScreen');
@@ -4166,29 +4212,35 @@ function initGame() {
         shopGrid.appendChild(div);
       })();
 
-      // дрон-помощник (одноразовая покупка)
+      // дрон-помощник: 3 уровня
       (function() {
-        var cost = 600;
-        var owned = !!game.petOwned;
-        var canBuy = game.totalCoins >= cost;
+        var lvl = game.droneLevel || 0;
+        var maxed = lvl >= 3;
+        var cost = maxed ? 0 : DRONE_COSTS[lvl];
+        var canBuy = !maxed && game.totalCoins >= cost;
+        var titles = ['ДРОН-ПОМОЩНИК', 'ДРОН УР.2 — СКОРОСТРЕЛ', 'ДРОН УР.3 — ВТОРОЙ + РАКЕТЫ'];
+        var descs = ['Летает рядом и сам стреляет по врагам', 'Стреляет вдвое чаще', 'Второй дрон и самонаводящиеся ракеты'];
         var div = document.createElement('div');
-        div.className = 'upgrade' + (owned ? ' owned' : '') + (!owned && !canBuy ? ' locked' : '');
+        div.className = 'upgrade' + (maxed ? ' owned' : '') + (!maxed && !canBuy ? ' locked' : '');
         div.innerHTML =
           '<div class="icon">🤖</div>' +
           '<div class="info">' +
-            '<div class="name">ДРОН-ПОМОЩНИК' + (owned ? ' ✓' : '') + '</div>' +
-            '<div class="desc">Летает рядом и сам стреляет по врагам</div>' +
-            '<div class="level">' + (owned ? 'АКТИВЕН' : 'ПОКУПКА НАВСЕГДА') + '</div>' +
+            '<div class="name">' + (maxed ? 'ДРОН — МАКС' : titles[lvl]) + '</div>' +
+            '<div class="desc">' + (maxed ? 'Два дрона, ракеты, максимум урона' : descs[lvl]) + '</div>' +
+            '<div class="level">УРОВЕНЬ ' + lvl + ' / 3</div>' +
           '</div>' +
-          '<div class="cost">' + (owned ? '✓' : '🪙 ' + cost) + '</div>';
-        if (!owned && canBuy) {
+          '<div class="cost">' + (maxed ? 'МАКС' : '🪙 ' + cost) + '</div>';
+        if (canBuy) {
           div.addEventListener('click', function(e) {
             e.stopPropagation();
             if (game.totalCoins < cost) return;
             game.totalCoins -= cost;
+            game.droneLevel = lvl + 1;
             game.petOwned = true;
             saveProgress();
-            showToast('🤖 ДРОН КУПЛЕН!');
+            removePets();
+            buildPets();
+            showToast('🤖 ДРОН УРОВЕНЬ ' + game.droneLevel);
             renderShop();
           });
         }
@@ -4457,6 +4509,54 @@ function initGame() {
   }
   if (modeSurvBtn) bindClick(modeSurvBtn, function() { setMode('survival'); });
   if (modeRaceBtn) bindClick(modeRaceBtn, function() { setMode('race'); });
+
+  var CHEST_PRIZES = [
+    { id: 'coins',  icon: '🪙', name: '+80 МОНЕТ',  desc: 'В копилку и в забег',      color: '#ffcc33' },
+    { id: 'mines',  icon: '🧨', name: '+3 МИНЫ',    desc: 'Ловушки для врагов',       color: '#ff5544' },
+    { id: 'bombs',  icon: '💣', name: '+2 БОМБЫ',   desc: 'Мгновенный взрыв',         color: '#ff8800' },
+    { id: 'heal',   icon: '❤️', name: '+50 HP',     desc: 'Починка танка',            color: '#33ff88' },
+    { id: 'shield', icon: '🛡️', name: 'ЩИТ 10 СЕК', desc: 'Полная неуязвимость',      color: '#33aaff' },
+    { id: 'rapid',  icon: '🔥', name: 'RAPID 12 СЕК', desc: 'Скорострельность',        color: '#ff44ff' }
+  ];
+
+  function openChest() {
+    var pool = CHEST_PRIZES.slice();
+    var picks = [];
+    for (var ci = 0; ci < 3; ci++) picks.push(pool.splice(randInt(0, pool.length - 1), 1)[0]);
+    chestCardsEl.innerHTML = '';
+    picks.forEach(function(pr) {
+      var card = document.createElement('div');
+      card.className = 'chestCard';
+      card.innerHTML =
+        '<div class="cIcon">' + pr.icon + '</div>' +
+        '<div><div class="cName" style="color:' + pr.color + '">' + pr.name + '</div>' +
+        '<div class="cDesc">' + pr.desc + '</div></div>';
+      card.addEventListener('click', function() { applyChestPrize(pr); });
+      chestCardsEl.appendChild(card);
+    });
+    chestEl.classList.remove('hidden');
+    pauseBtnEl.classList.remove('show');
+    game.state = 'chest';
+    game.lastTime = 0;
+    AudioEngine.pickup();
+  }
+
+  function applyChestPrize(pr) {
+    if (pr.id === 'coins') { game.coins += 80; game.totalCoins += 80; }
+    else if (pr.id === 'mines') { game.mineStock = (game.mineStock || 0) + 3; updateMineTag(); }
+    else if (pr.id === 'bombs') { game.bombs += 2; bombCountEl.textContent = game.bombs; bombBtn.classList.remove('disabled'); }
+    else if (pr.id === 'heal') { game.hp = Math.min(game.maxHp, game.hp + 50); }
+    else if (pr.id === 'shield') { game.shieldTime = 10; }
+    else if (pr.id === 'rapid') { game.rapidFire = 12; }
+    game.score += 300;
+    saveProgress();
+    chestEl.classList.add('hidden');
+    pauseBtnEl.classList.add('show');
+    game.state = 'playing';
+    game.lastTime = 0;
+    showToast('🎁 ' + pr.name);
+    AudioEngine.pickup();
+  }
 
   function comboPraise() {
     if (game.combo === 5) { showToast('🔥 ОГОНЬ! ×5'); AudioEngine.combo(5); }
@@ -4779,16 +4879,16 @@ function initGame() {
     }
   }
 
-  // ===== ДРОН-ПОМОЩНИК =====
-  var pet = null;
+  // ===== ДРОНЫ-ПОМОЩНИКИ (3 уровня) =====
+  var pets = [];
+  var DRONE_COSTS = [600, 500, 900];
   var petBulletMat = new THREE.MeshBasicMaterial({ color: 0xcc66ff, fog: false });
   var petGlowMat = new THREE.SpriteMaterial({
     map: glowTex, color: 0xcc66ff, blending: THREE.AdditiveBlending,
     transparent: true, depthWrite: false, opacity: 0.9
   });
 
-  function buildPet() {
-    if (pet || !game.petOwned) return;
+  function makeDrone(side) {
     var g = new THREE.Group();
     var body = new THREE.Mesh(
       new THREE.OctahedronGeometry(0.34, 0),
@@ -4808,48 +4908,80 @@ function initGame() {
     g.position.set(tank.position.x, 3, tank.position.z);
     enableGlow(g);
     scene.add(g);
-    pet = { mesh: g, ring: ring, eye: eye, body: body, cd: 1.0 };
+    return { mesh: g, ring: ring, cd: 1.0, side: side, rocketCd: 3.0 };
   }
 
-  function removePet() {
-    if (!pet) return;
-    scene.remove(pet.mesh);
-    disposeObject(pet.mesh);
-    pet = null;
+  function buildPets() {
+    var lvl = game.droneLevel || 0;
+    if (!lvl || pets.length) return;
+    pets.push(makeDrone(1));
+    if (lvl >= 3) pets.push(makeDrone(-1));
   }
 
-  function updatePet(dt, t) {
-    if (!pet) return;
-    var side = 2.0, back = 2.3;
-    var px = tank.position.x - Math.sin(tank.rotation.y) * back + Math.cos(tank.rotation.y) * side;
-    var pz = tank.position.z - Math.cos(tank.rotation.y) * back - Math.sin(tank.rotation.y) * side;
-    pet.mesh.position.x += (px - pet.mesh.position.x) * Math.min(1, dt * 3.2);
-    pet.mesh.position.z += (pz - pet.mesh.position.z) * Math.min(1, dt * 3.2);
-    pet.mesh.position.y = 2.7 + Math.sin(t * 2.6) * 0.22;
-    pet.mesh.rotation.y += dt * 1.4;
-    pet.ring.rotation.z += dt * 3;
-    pet.cd -= dt;
-    if (pet.cd > 0) return;
-    var target = null, best = 26 * 26;
-    for (var pei = 0; pei < enemies.length; pei++) {
-      var en = enemies[pei];
-      var ex2 = en.mesh.position.x - pet.mesh.position.x;
-      var ez2 = en.mesh.position.z - pet.mesh.position.z;
-      var e2 = ex2 * ex2 + ez2 * ez2;
-      if (e2 < best) { best = e2; target = en; }
+  function removePets() {
+    pets.forEach(function(pt) { scene.remove(pt.mesh); disposeObject(pt.mesh); });
+    pets.length = 0;
+  }
+
+  function nearestEnemy(fromPos, maxDist) {
+    var target = null, best = maxDist * maxDist;
+    for (var i = 0; i < enemies.length; i++) {
+      var en = enemies[i];
+      var dx = en.mesh.position.x - fromPos.x, dz = en.mesh.position.z - fromPos.z;
+      var d2 = dx * dx + dz * dz;
+      if (d2 < best) { best = d2; target = en; }
     }
-    if (!target) return;
-    pet.cd = 1.15;
-    var from = pet.mesh.position.clone();
-    var to = target.mesh.position.clone().setY(1);
-    var dir = to.clone().sub(from).normalize();
-    var pb = new THREE.Mesh(bulletGeo, petBulletMat);
-    pb.position.copy(from);
-    attachGlow(pb, petGlowMat, 1.4);
-    scene.add(enableGlow(pb));
-    bullets.push({ mesh: pb, dir: dir, speed: 55, life: 1.4, damage: 1 });
-    spawnFlash(from);
-    AudioEngine.combo(1);
+    return target;
+  }
+
+  function updatePets(dt, t) {
+    if (!pets.length) return;
+    var lvl = game.droneLevel || 1;
+    var fireCd = lvl >= 2 ? 0.62 : 1.15;
+    for (var pi = 0; pi < pets.length; pi++) {
+      var pt = pets[pi];
+      var side = 2.0 * pt.side, back = 2.3;
+      var px = tank.position.x - Math.sin(tank.rotation.y) * back + Math.cos(tank.rotation.y) * side;
+      var pz = tank.position.z - Math.cos(tank.rotation.y) * back - Math.sin(tank.rotation.y) * side;
+      pt.mesh.position.x += (px - pt.mesh.position.x) * Math.min(1, dt * 3.2);
+      pt.mesh.position.z += (pz - pt.mesh.position.z) * Math.min(1, dt * 3.2);
+      pt.mesh.position.y = 2.7 + Math.sin(t * 2.6 + pi * 1.7) * 0.22;
+      pt.mesh.rotation.y += dt * 1.4;
+      pt.ring.rotation.z += dt * 3;
+      pt.cd -= dt;
+      pt.rocketCd -= dt;
+
+      // уровень 3: самонаводящиеся ракеты
+      if (lvl >= 3 && pt.rocketCd <= 0) {
+        var rt = nearestEnemy(pt.mesh.position, 30);
+        if (rt) {
+          pt.rocketCd = 3.4;
+          var rm = new THREE.Mesh(rocketGeo, rocketBodyMat);
+          rm.position.copy(pt.mesh.position);
+          var rdir = rt.mesh.position.clone().setY(1).sub(pt.mesh.position).normalize();
+          attachTracer(rm, rocketTracerGeo, rocketTracerMat, rdir);
+          attachGlow(rm, rocketGlowMat, 1.8);
+          scene.add(enableGlow(rm));
+          rockets.push({ mesh: rm, dir: rdir, speed: 38, life: 3, damage: 3, target: null });
+          AudioEngine.rocket();
+        }
+      }
+
+      if (pt.cd > 0) continue;
+      var target = nearestEnemy(pt.mesh.position, 26);
+      if (!target) continue;
+      pt.cd = fireCd;
+      var from = pt.mesh.position.clone();
+      var to = target.mesh.position.clone().setY(1);
+      var dir = to.clone().sub(from).normalize();
+      var pb = new THREE.Mesh(bulletGeo, petBulletMat);
+      pb.position.copy(from);
+      attachGlow(pb, petGlowMat, 1.4);
+      scene.add(enableGlow(pb));
+      bullets.push({ mesh: pb, dir: dir, speed: 55, life: 1.4, damage: 1 + (lvl >= 2 ? 1 : 0) });
+      spawnFlash(from);
+      AudioEngine.combo(1);
+    }
   }
 
   mineBtn.addEventListener('touchstart', function(e) { e.preventDefault(); }, { passive: false });
@@ -4900,8 +5032,8 @@ function initGame() {
       raceBarEl.style.display = (game.mode === 'race') ? 'block' : 'none';
       raceBarEl.textContent = '🏁 0.0 · 0/20';
     }
-    removePet();
-    if (game.petOwned) buildPet();
+    removePets();
+    buildPets();
     mines.forEach(function(mm, mi2) { scene.remove(mm.mesh); disposeObject(mm.mesh); });
     mines.length = 0;
     game.freezeTimer = 0;
@@ -5098,7 +5230,7 @@ function initGame() {
       reviveBtn.style.display = canRevive ? 'block' : 'none';
     }
     if (raceBarEl) raceBarEl.style.display = 'none';
-    removePet();
+    removePets();
     document.getElementById('finalScore').textContent = finalScore;
     document.getElementById('finalKills').textContent = game.kills;
     document.getElementById('finalCoins').textContent = game.coins;
@@ -5143,7 +5275,7 @@ function initGame() {
     locPanel.style.display = 'block';
     statusBar.style.display = 'flex';
     crosshairEl.style.display = 'block';
-    if (game.petOwned) buildPet();
+    buildPets();
     if (raceBarEl && game.mode === 'race') raceBarEl.style.display = 'block';
     saveProgress();
     showToast('❤️ ВТОРОЙ ШАНС!');
@@ -5760,7 +5892,7 @@ function initGame() {
     updateMiniBosses(dt, animTime);
     updateMines(dt, animTime);
     updateFrostRings(dt);
-    updatePet(dt, animTime);
+    updatePets(dt, animTime);
 
     if (game.mode === 'race') {
       game.raceTime += dt;
@@ -5948,13 +6080,7 @@ function initGame() {
           game.rapidFire = 6;
           showToast('🔥 RAPID FIRE 6s');
         } else if (pk.type === 'chest') {
-          var roll = Math.random();
-          if (roll < 0.34) { game.coins += 60; game.totalCoins += 60; showToast('🎁 СУНДУК: +60 🪙'); }
-          else if (roll < 0.62) { game.mineStock = (game.mineStock || 0) + 3; updateMineTag(); showToast('🎁 СУНДУК: +3 🧨'); }
-          else if (roll < 0.82) { game.bombs += 2; bombCountEl.textContent = game.bombs; bombBtn.classList.remove('disabled'); showToast('🎁 СУНДУК: +2 💣'); }
-          else { game.hp = Math.min(game.maxHp, game.hp + 45); showToast('🎁 СУНДУК: +45 HP ❤️'); }
-          game.score += 300;
-          saveProgress();
+          openChest();
         } else if (pk.type === 'mine') {
           game.mineStock = (game.mineStock || 0) + 2;
           updateMineTag();
