@@ -604,6 +604,53 @@
   }
   .locCard .locIcon { font-size: 32px; display: block; margin-bottom: 4px; }
   .locCard .locName { font-size: 12px; }
+  /* звёзды за забег */
+  #starsRow { display: flex; gap: 12px; margin-top: 14px; justify-content: center; }
+  #starsRow span {
+    width: 34px; height: 34px;
+    background: rgba(255,255,255,0.16);
+    clip-path: polygon(50% 0%, 61% 35%, 98% 35%, 68% 57%, 79% 91%, 50% 70%, 21% 91%, 32% 57%, 2% 35%, 39% 35%);
+    transition: transform 0.3s ease, background 0.3s ease, filter 0.3s ease;
+  }
+  #starsRow span.on {
+    background: linear-gradient(180deg, #fff6b0, #ffc400);
+    filter: drop-shadow(0 0 12px rgba(255,200,0,0.95));
+    transform: scale(1.12);
+  }
+  #starsBest { margin-top: 6px; font-size: 12px; color: #ffd24a; letter-spacing: 1px; }
+
+  /* выбор режима */
+  #modeRow { display: flex; gap: 10px; margin: 4px 0 14px; }
+  .modeChip {
+    flex: 1;
+    padding: 10px 8px;
+    border-radius: 14px;
+    border: 2px solid rgba(0,255,255,0.35);
+    background: rgba(0,30,50,0.6);
+    color: #9fe8ff;
+    font-size: 12px; font-weight: 800; letter-spacing: 1px;
+    font-family: inherit;
+    cursor: pointer;
+  }
+  .modeChip.active {
+    border-color: #0ff; color: #fff;
+    background: linear-gradient(180deg, rgba(0,180,255,0.45), rgba(0,90,140,0.5));
+    box-shadow: 0 0 22px rgba(0,220,255,0.6);
+  }
+
+  /* гонка: таймер сверху */
+  #raceBar {
+    position: fixed; top: max(112px, calc(env(safe-area-inset-top) + 112px));
+    left: 50%; transform: translateX(-50%);
+    padding: 6px 16px;
+    border-radius: 20px;
+    background: rgba(8,20,30,0.75);
+    border: 1px solid rgba(0,255,220,0.5);
+    color: #7fffe8;
+    font-size: 13px; font-weight: 800; letter-spacing: 1px;
+    z-index: 20; display: none;
+    pointer-events: none;
+  }
 </style>
 </head>
 <body>
@@ -635,6 +682,7 @@
 <div id="hitMarker"><i></i><i></i><i></i><i></i></div>
 <div id="pickupToast"></div>
 <div id="crosshair"></div>
+<div id="raceBar">🏁 0.0 · 0/20</div>
 <div id="statusBar">
   <div class="tag" id="weaponTag">🔫 CANNON</div>
   <div class="tag" id="weapon2Tag">—</div>
@@ -679,6 +727,11 @@
       <span class="locName">LAVA CITY</span>
     </div>
   </div>
+  <div style="color:#0ff;font-size:12px;letter-spacing:2px;margin-bottom:6px">РЕЖИМ:</div>
+  <div id="modeRow">
+    <button class="modeChip active" id="modeSurv">🛡 ВЫЖИВАНИЕ</button>
+    <button class="modeChip" id="modeRace">🏁 ГОНКА ЗА МОНЕТАМИ</button>
+  </div>
   <button class="primary" id="startBtn">START BATTLE</button>
   <div class="hint">
     <span>Левый джойстик</span> — движение<br>
@@ -719,7 +772,10 @@
   <div class="statRow">Kills: <b id="finalKills">0</b></div>
   <div class="statRow">Coins earned: <b id="finalCoins">0</b></div>
   <div class="statRow">Best score: <b id="bestScore">0</b></div>
+  <div id="starsRow"><span id="star1"></span><span id="star2"></span><span id="star3"></span></div>
+  <div id="starsBest">ЛУЧШИЙ РЕЗУЛЬТАТ: 0 / 3</div>
   <div id="recordTag" style="display:none;color:#fc0;font-weight:800;letter-spacing:3px;margin-top:12px;text-shadow:0 0 18px #fc0">⭐ NEW RECORD ⭐</div>
+  <button class="primary" id="reviveBtn" style="margin-top:16px;display:none">▶ ПРОДОЛЖИТЬ · 60 🪙</button>
   <button class="primary" id="continueBtn2" style="margin-top:20px">OPEN SHOP →</button>
 </div>
 
@@ -2523,6 +2579,15 @@ function initGame() {
     trackMat.color.setHex(sk.track);
     wheelMat.color.setHex(sk.wheel);
     barrelMat.color.setHex(sk.barrel);
+    if (typeof game !== 'undefined' && game.paint) {
+      hullMat.color.setHex(game.paint);
+      turretMat.color.setHex(game.paint);
+    }
+  }
+
+  function paintTank(hex) {
+    game.paint = hex || 0;
+    applySkin(game.skin);
   }
 
   function buildWeapon(type) {
@@ -3022,6 +3087,7 @@ function initGame() {
     missionProgress('kills', 1);
     game.combo++;
     game.comboTimer = 3;
+    comboPraise();
     game.score += Math.round(en.score * comboMultiplier());
     if (game.combo >= 2) AudioEngine.combo(game.combo);
   }
@@ -3235,6 +3301,7 @@ function initGame() {
     game.kills++;
     game.combo++;
     game.comboTimer = 3;
+    comboPraise();
     missionProgress('mini', 1);
     showToast('💀 ' + mb.base.name + ' УНИЧТОЖЕН  +' + mb.base.score);
   }
@@ -3403,6 +3470,13 @@ function initGame() {
     );
     core.position.set(0, 4.1, -1.5);
     group.add(core);
+    // слабое место — жёлтое ядро на лбу босса: попадание бьёт x2.5
+    var weak = new THREE.Mesh(
+      new THREE.SphereGeometry(0.62, 14, 10),
+      new THREE.MeshStandardMaterial({ color: 0xffdd00, emissive: 0xffcc00, emissiveIntensity: 2.8 })
+    );
+    weak.position.set(0, 2.35, -3.25);
+    group.add(weak);
     // Шипы
     for (var sp = 0; sp < 6; sp++) {
       var spike = new THREE.Mesh(
@@ -3427,6 +3501,7 @@ function initGame() {
       fireCooldown: 2,
       summonCooldown: 5,
       core: core,
+      weak: weak,
       phase: 1,
       lvl: lvl
     };
@@ -3473,7 +3548,7 @@ function initGame() {
     }
     var types = ['heal', 'coin', 'bomb', 'shield', 'rapid', 'mine'];
     var type = types[randInt(0, types.length - 1)];
-    var colors = { heal: 0x00ff44, coin: 0xffcc00, bomb: 0xff6600, shield: 0x00aaff, rapid: 0xff00ff, mine: 0xff3344 };
+    var colors = { heal: 0x00ff44, coin: 0xffcc00, bomb: 0xff6600, shield: 0x00aaff, rapid: 0xff00ff, mine: 0xff3344, chest: 0xffd24a };
     var color = colors[type];
     var group = new THREE.Group();
     var box = new THREE.Mesh(
@@ -3496,7 +3571,7 @@ function initGame() {
   }
   var pickupGlowMats = {};
   (function() {
-    var cols = { heal: 0x00ff44, coin: 0xffcc00, bomb: 0xff6600, shield: 0x00aaff, rapid: 0xff00ff, mine: 0xff3344 };
+    var cols = { heal: 0x00ff44, coin: 0xffcc00, bomb: 0xff6600, shield: 0x00aaff, rapid: 0xff00ff, mine: 0xff3344, chest: 0xffd24a };
     for (var k in cols) {
       pickupGlowMats[k] = new THREE.SpriteMaterial({
         map: glowTex, color: cols[k], blending: THREE.AdditiveBlending,
@@ -3508,7 +3583,7 @@ function initGame() {
 
   function spawnPickupAt(pos, type) {
     if (pickups.length >= 90) return;
-    var colors = { heal: 0x00ff44, coin: 0xffcc00, bomb: 0xff6600, shield: 0x00aaff, rapid: 0xff00ff, mine: 0xff3344 };
+    var colors = { heal: 0x00ff44, coin: 0xffcc00, bomb: 0xff6600, shield: 0x00aaff, rapid: 0xff00ff, mine: 0xff3344, chest: 0xffd24a };
     var color = colors[type];
     var group = new THREE.Group();
     var box = new THREE.Mesh(
@@ -3659,6 +3734,13 @@ function initGame() {
     bossLevel: 0,
     mineStock: 0,
     freezeTimer: 0,
+    mode: 'survival',        // survival | race
+    raceTime: 0, raceCoins: 0, raceDone: false,
+    reviveUsed: false,
+    bestStars: 0,
+    petOwned: false,
+    paint: 0,                // 0 = без покраски
+    chapter: 1,
     nextBossAt: 60,
     wave: 1,
     waveTimer: 0,
@@ -3694,6 +3776,9 @@ function initGame() {
       if (p.weapon2) game.weapon2 = p.weapon2;
       if (p.missionsDone) game.missionsDone = p.missionsDone;
       if (typeof p.mineStock === 'number') game.mineStock = p.mineStock;
+      if (typeof p.bestStars === 'number') game.bestStars = p.bestStars;
+      if (p.petOwned) game.petOwned = true;
+      if (typeof p.paint === 'number') game.paint = p.paint;
       if (p.armor) game.armor = p.armor;
       if (p.ownedWeapons) game.ownedWeapons = p.ownedWeapons;
       if (p.ownedArmor) game.ownedArmor = p.ownedArmor;
@@ -3716,6 +3801,9 @@ function initGame() {
         weapon2: game.weapon2,
         missionsDone: game.missionsDone,
         mineStock: game.mineStock,
+        bestStars: game.bestStars,
+        petOwned: game.petOwned,
+        paint: game.paint,
         armor: game.armor,
         ownedWeapons: game.ownedWeapons,
         ownedArmor: game.ownedArmor,
@@ -3810,6 +3898,12 @@ function initGame() {
   var mineBtn = document.getElementById('mineBtn');
   var mineCountEl = document.getElementById('mineCount');
   var freezeFx = document.getElementById('freezeFx');
+  var starsEls = [document.getElementById('star1'), document.getElementById('star2'), document.getElementById('star3')];
+  var starsBestEl = document.getElementById('starsBest');
+  var reviveBtn = document.getElementById('reviveBtn');
+  var raceBarEl = document.getElementById('raceBar');
+  var modeSurvBtn = document.getElementById('modeSurv');
+  var modeRaceBtn = document.getElementById('modeRace');
   var shopEl = document.getElementById('shop');
   var startEl = document.getElementById('startScreen');
   var deathEl = document.getElementById('deathScreen');
@@ -4071,6 +4165,35 @@ function initGame() {
         }
         shopGrid.appendChild(div);
       })();
+
+      // дрон-помощник (одноразовая покупка)
+      (function() {
+        var cost = 600;
+        var owned = !!game.petOwned;
+        var canBuy = game.totalCoins >= cost;
+        var div = document.createElement('div');
+        div.className = 'upgrade' + (owned ? ' owned' : '') + (!owned && !canBuy ? ' locked' : '');
+        div.innerHTML =
+          '<div class="icon">🤖</div>' +
+          '<div class="info">' +
+            '<div class="name">ДРОН-ПОМОЩНИК' + (owned ? ' ✓' : '') + '</div>' +
+            '<div class="desc">Летает рядом и сам стреляет по врагам</div>' +
+            '<div class="level">' + (owned ? 'АКТИВЕН' : 'ПОКУПКА НАВСЕГДА') + '</div>' +
+          '</div>' +
+          '<div class="cost">' + (owned ? '✓' : '🪙 ' + cost) + '</div>';
+        if (!owned && canBuy) {
+          div.addEventListener('click', function(e) {
+            e.stopPropagation();
+            if (game.totalCoins < cost) return;
+            game.totalCoins -= cost;
+            game.petOwned = true;
+            saveProgress();
+            showToast('🤖 ДРОН КУПЛЕН!');
+            renderShop();
+          });
+        }
+        shopGrid.appendChild(div);
+      })();
     } else if (currentTab === 'tank') {
       // Секция: оружие
       WEAPONS_DATA.forEach(function(w) {
@@ -4239,6 +4362,39 @@ function initGame() {
         }
         shopGrid.appendChild(div);
       });
+      // палитра покраски
+      (function() {
+        var paints = [
+          { hex: 0x000000, name: 'БЕЗ', css: 'linear-gradient(135deg,#666,#444)' },
+          { hex: 0xff3355, name: 'КРАСНЫЙ', css: '#ff3355' },
+          { hex: 0x33aaff, name: 'СИНИЙ', css: '#33aaff' },
+          { hex: 0x33ff88, name: 'ЗЕЛЁНЫЙ', css: '#33ff88' },
+          { hex: 0xffcc33, name: 'ЖЁЛТЫЙ', css: '#ffcc33' },
+          { hex: 0xcc66ff, name: 'ФИОЛЕТ', css: '#cc66ff' },
+          { hex: 0x00ffdd, name: 'АКВА', css: '#00ffdd' }
+        ];
+        var head = document.createElement('div');
+        head.style.cssText = 'width:100%;color:#0ff;font-size:12px;letter-spacing:2px;margin:14px 0 6px;text-align:left';
+        head.textContent = 'ПОКРАСКА КОРПУСА';
+        shopGrid.appendChild(head);
+        var row = document.createElement('div');
+        row.style.cssText = 'width:100%;display:flex;flex-wrap:wrap;gap:10px;justify-content:center';
+        paints.forEach(function(pl) {
+          var b = document.createElement('button');
+          b.style.cssText = 'width:46px;height:46px;border-radius:50%;border:3px solid ' +
+            (game.paint === pl.hex ? '#0ff' : 'rgba(255,255,255,0.25)') +
+            ';background:' + pl.css + ';cursor:pointer;padding:0';
+          b.title = pl.name;
+          b.addEventListener('click', function(e) {
+            e.stopPropagation();
+            paintTank(pl.hex);
+            saveProgress();
+            renderShop();
+          });
+          row.appendChild(b);
+        });
+        shopGrid.appendChild(row);
+      })();
     } else if (currentTab === 'mods') {
       MODS_DATA.forEach(function(md) {
         var owned = game.ownedMods.indexOf(md.key) >= 0;
@@ -4293,6 +4449,20 @@ function initGame() {
       buildLocation(game.currentLoc);
     });
   });
+
+  function setMode(m) {
+    game.mode = m;
+    if (modeSurvBtn) modeSurvBtn.classList.toggle('active', m !== 'race');
+    if (modeRaceBtn) modeRaceBtn.classList.toggle('active', m === 'race');
+  }
+  if (modeSurvBtn) bindClick(modeSurvBtn, function() { setMode('survival'); });
+  if (modeRaceBtn) bindClick(modeRaceBtn, function() { setMode('race'); });
+
+  function comboPraise() {
+    if (game.combo === 5) { showToast('🔥 ОГОНЬ! ×5'); AudioEngine.combo(5); }
+    else if (game.combo === 10) { showToast('💥 КЛАСС! ×10'); AudioEngine.combo(8); }
+    else if (game.combo === 20) { showToast('🚀 НЕВЕРОЯТНО! ×20'); AudioEngine.combo(12); }
+  }
 
   function showToast(text) {
     pickupToast.textContent = text;
@@ -4609,6 +4779,79 @@ function initGame() {
     }
   }
 
+  // ===== ДРОН-ПОМОЩНИК =====
+  var pet = null;
+  var petBulletMat = new THREE.MeshBasicMaterial({ color: 0xcc66ff, fog: false });
+  var petGlowMat = new THREE.SpriteMaterial({
+    map: glowTex, color: 0xcc66ff, blending: THREE.AdditiveBlending,
+    transparent: true, depthWrite: false, opacity: 0.9
+  });
+
+  function buildPet() {
+    if (pet || !game.petOwned) return;
+    var g = new THREE.Group();
+    var body = new THREE.Mesh(
+      new THREE.OctahedronGeometry(0.34, 0),
+      new THREE.MeshStandardMaterial({ color: 0x1b2230, metalness: 0.9, roughness: 0.3,
+        emissive: 0x00ffcc, emissiveIntensity: 0.7 })
+    );
+    g.add(body);
+    var ring = new THREE.Mesh(
+      new THREE.TorusGeometry(0.58, 0.05, 6, 20),
+      new THREE.MeshBasicMaterial({ color: 0x66ffee, fog: false })
+    );
+    ring.rotation.x = Math.PI / 2;
+    g.add(ring);
+    var eye = new THREE.Mesh(new THREE.SphereGeometry(0.13, 8, 6), new THREE.MeshBasicMaterial({ color: 0xff66ff, fog: false }));
+    eye.position.set(0, 0, -0.32);
+    g.add(eye);
+    g.position.set(tank.position.x, 3, tank.position.z);
+    enableGlow(g);
+    scene.add(g);
+    pet = { mesh: g, ring: ring, eye: eye, body: body, cd: 1.0 };
+  }
+
+  function removePet() {
+    if (!pet) return;
+    scene.remove(pet.mesh);
+    disposeObject(pet.mesh);
+    pet = null;
+  }
+
+  function updatePet(dt, t) {
+    if (!pet) return;
+    var side = 2.0, back = 2.3;
+    var px = tank.position.x - Math.sin(tank.rotation.y) * back + Math.cos(tank.rotation.y) * side;
+    var pz = tank.position.z - Math.cos(tank.rotation.y) * back - Math.sin(tank.rotation.y) * side;
+    pet.mesh.position.x += (px - pet.mesh.position.x) * Math.min(1, dt * 3.2);
+    pet.mesh.position.z += (pz - pet.mesh.position.z) * Math.min(1, dt * 3.2);
+    pet.mesh.position.y = 2.7 + Math.sin(t * 2.6) * 0.22;
+    pet.mesh.rotation.y += dt * 1.4;
+    pet.ring.rotation.z += dt * 3;
+    pet.cd -= dt;
+    if (pet.cd > 0) return;
+    var target = null, best = 26 * 26;
+    for (var pei = 0; pei < enemies.length; pei++) {
+      var en = enemies[pei];
+      var ex2 = en.mesh.position.x - pet.mesh.position.x;
+      var ez2 = en.mesh.position.z - pet.mesh.position.z;
+      var e2 = ex2 * ex2 + ez2 * ez2;
+      if (e2 < best) { best = e2; target = en; }
+    }
+    if (!target) return;
+    pet.cd = 1.15;
+    var from = pet.mesh.position.clone();
+    var to = target.mesh.position.clone().setY(1);
+    var dir = to.clone().sub(from).normalize();
+    var pb = new THREE.Mesh(bulletGeo, petBulletMat);
+    pb.position.copy(from);
+    attachGlow(pb, petGlowMat, 1.4);
+    scene.add(enableGlow(pb));
+    bullets.push({ mesh: pb, dir: dir, speed: 55, life: 1.4, damage: 1 });
+    spawnFlash(from);
+    AudioEngine.combo(1);
+  }
+
   mineBtn.addEventListener('touchstart', function(e) { e.preventDefault(); }, { passive: false });
   bindClick(mineBtn, placeMine);
 
@@ -4650,6 +4893,15 @@ function initGame() {
     else if (game.armor === 'heavy') game.maxHp += 150;
     game.hp = game.maxHp;
     game.bombs = 1 + game.upgrades.bomb;
+    game.raceTime = 0; game.raceCoins = 0; game.raceDone = false;
+    game.reviveUsed = false;
+    game.chapter = 1;
+    if (raceBarEl) {
+      raceBarEl.style.display = (game.mode === 'race') ? 'block' : 'none';
+      raceBarEl.textContent = '🏁 0.0 · 0/20';
+    }
+    removePet();
+    if (game.petOwned) buildPet();
     mines.forEach(function(mm, mi2) { scene.remove(mm.mesh); disposeObject(mm.mesh); });
     mines.length = 0;
     game.freezeTimer = 0;
@@ -4835,6 +5087,18 @@ function initGame() {
       game.bestScore = finalScore;
       try { localStorage.setItem('neonTankBest', String(game.bestScore)); } catch(e) {}
     }
+    var stars = finalScore >= 2500 ? 3 : (finalScore >= 800 ? 2 : (finalScore > 0 ? 1 : 0));
+    if (stars > game.bestStars) game.bestStars = stars;
+    if (starsEls[0]) {
+      for (var si = 0; si < 3; si++) starsEls[si].classList.toggle('on', si < stars);
+      starsBestEl.textContent = 'ЛУЧШИЙ РЕЗУЛЬТАТ: ' + game.bestStars + ' / 3';
+    }
+    if (reviveBtn) {
+      var canRevive = !game.reviveUsed && game.totalCoins >= 60;
+      reviveBtn.style.display = canRevive ? 'block' : 'none';
+    }
+    if (raceBarEl) raceBarEl.style.display = 'none';
+    removePet();
     document.getElementById('finalScore').textContent = finalScore;
     document.getElementById('finalKills').textContent = game.kills;
     document.getElementById('finalCoins').textContent = game.coins;
@@ -4858,6 +5122,34 @@ function initGame() {
     try { AudioEngine.setIntensity(1); } catch(err) {}
     if (boss) { scene.remove(boss.mesh); disposeObject(boss.mesh); boss = null; }
   }
+
+  function revivePlayer() {
+    if (game.reviveUsed || game.totalCoins < 60) return;
+    game.totalCoins -= 60;
+    game.reviveUsed = true;
+    game.hp = Math.round(game.maxHp * 0.65);
+    game.state = 'playing';
+    game.lastTime = 0;
+    enemyBullets.forEach(function(b) { scene.remove(b.mesh); });
+    enemyBullets.length = 0;
+    game.shieldTime = Math.max(game.shieldTime, 3);
+    deathEl.classList.add('hidden');
+    pauseBtnEl.classList.add('show');
+    joystick.style.display = 'block';
+    aimJoystick.style.display = 'block';
+    fireBtn.style.display = 'flex';
+    bombBtn.style.display = 'flex';
+    mineBtn.style.display = 'flex';
+    locPanel.style.display = 'block';
+    statusBar.style.display = 'flex';
+    crosshairEl.style.display = 'block';
+    if (game.petOwned) buildPet();
+    if (raceBarEl && game.mode === 'race') raceBarEl.style.display = 'block';
+    saveProgress();
+    showToast('❤️ ВТОРОЙ ШАНС!');
+    AudioEngine.pickup();
+  }
+  if (reviveBtn) bindClick(reviveBtn, revivePlayer);
 
   function showShop() {
     if (game.state !== 'paused') shopFromPause = false;
@@ -5272,7 +5564,16 @@ function initGame() {
         var bdx = b.mesh.position.x - boss.mesh.position.x;
         var bdz = b.mesh.position.z - boss.mesh.position.z;
         if (Math.abs(bdx) < 3.8 && Math.abs(bdz) < 4.2 && b.mesh.position.y < 8) {
-          boss.hp -= (b.damage || 1) + game.upgrades.damage;
+          var dmgBoss = (b.damage || 1) + game.upgrades.damage;
+          if (boss.weak) {
+            var cw = boss.weak.getWorldPosition(new THREE.Vector3());
+            if (b.mesh.position.distanceTo(cw) < 1.8) {
+              dmgBoss *= 2.5;
+              spawnExplosion(cw, 0xffff66, 1.6);
+              AudioEngine.combo(6);
+            }
+          }
+          boss.hp -= dmgBoss;
           spawnExplosion(b.mesh.position.clone(), 0xffaa00, 0.8);
           showHitMarker();
           hit = true;
@@ -5459,6 +5760,21 @@ function initGame() {
     updateMiniBosses(dt, animTime);
     updateMines(dt, animTime);
     updateFrostRings(dt);
+    updatePet(dt, animTime);
+
+    if (game.mode === 'race') {
+      game.raceTime += dt;
+      if (raceBarEl) raceBarEl.textContent = '🏁 ' + game.raceTime.toFixed(1) + 'с · ' + Math.min(20, game.raceCoins) + '/20';
+      if (!game.raceDone && game.raceCoins >= 20) {
+        game.raceDone = true;
+        game.totalCoins += 150;
+        game.score += 1500;
+        AudioEngine.wave();
+        spawnExplosion(tank.position.clone().setY(2), 0x00ffcc, 6);
+        showToast('🏁 ФИНИШ! +150 🪙');
+        saveProgress();
+      }
+    }
 
     // ===== БОСС =====
     if (boss) {
@@ -5523,7 +5839,14 @@ function initGame() {
         game.nextBossAt = game.distance + 70;
         AudioEngine.setBoss(false);
         AudioEngine.wave();
-        showToast('🏆 BOSS DEFEATED!');
+        if (game.chapter < 3) {
+          game.totalCoins += 100;
+          game.chapter++;
+          showToast('🏆 ГЛАВА ' + (game.chapter - 1) + '/3 ПРОЙДЕНА! +100 🪙');
+          saveProgress();
+        } else {
+          showToast('🏆 BOSS DEFEATED! КАМПАНИЯ ПРОЙДЕНА!');
+        }
       } else {
         bossFill.style.width = (boss.hp / boss.maxHp * 100) + '%';
       }
@@ -5540,6 +5863,11 @@ function initGame() {
       showToast('🌊 WAVE ' + game.wave);
       // каждая чётная волна — мини-босс
       if (game.wave % 2 === 0) spawnMiniBoss();
+      // каждая 3-я волна — сундук с призом
+      if (game.wave % 3 === 0) {
+        spawnPickupAt(new THREE.Vector3(rand(-18, 18), 0, rand(-18, 18)), 'chest');
+        showToast('🎁 НА КАРТЕ СУНДУК!');
+      }
     }
 
     // Спавн врагов
@@ -5605,6 +5933,7 @@ function initGame() {
           showToast('+25 HP ❤️');
         } else if (pk.type === 'coin') {
           game.coins += 5;
+          if (game.mode === 'race') game.raceCoins++;
           missionProgress('coins', 1);
           showToast('+5 🪙');
         } else if (pk.type === 'bomb') {
@@ -5618,6 +5947,14 @@ function initGame() {
         } else if (pk.type === 'rapid') {
           game.rapidFire = 6;
           showToast('🔥 RAPID FIRE 6s');
+        } else if (pk.type === 'chest') {
+          var roll = Math.random();
+          if (roll < 0.34) { game.coins += 60; game.totalCoins += 60; showToast('🎁 СУНДУК: +60 🪙'); }
+          else if (roll < 0.62) { game.mineStock = (game.mineStock || 0) + 3; updateMineTag(); showToast('🎁 СУНДУК: +3 🧨'); }
+          else if (roll < 0.82) { game.bombs += 2; bombCountEl.textContent = game.bombs; bombBtn.classList.remove('disabled'); showToast('🎁 СУНДУК: +2 💣'); }
+          else { game.hp = Math.min(game.maxHp, game.hp + 45); showToast('🎁 СУНДУК: +45 HP ❤️'); }
+          game.score += 300;
+          saveProgress();
         } else if (pk.type === 'mine') {
           game.mineStock = (game.mineStock || 0) + 2;
           updateMineTag();
