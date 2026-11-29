@@ -28,10 +28,11 @@
     padding: 12px 16px 0;
     padding-top: max(16px, env(safe-area-inset-top));
     padding-right: 140px;
-    display: flex; justify-content: flex-start; align-items: flex-start;
+    display: flex; flex-direction: column; align-items: flex-start;
     gap: 8px;
     pointer-events: none; z-index: 10;
   }
+  #hud .hudRow { display: flex; align-items: flex-start; gap: 8px; }
   .panel {
     background: rgba(10, 15, 25, 0.8);
     border: 1px solid #0ff;
@@ -71,12 +72,11 @@
   }
 
   #hpBar {
-    position: fixed; top: max(116px, calc(env(safe-area-inset-top) + 116px));
-    left: 50%; transform: translateX(-50%);
-    width: 60%; max-width: 400px;
-    height: 14px; background: rgba(0,0,0,0.6);
-    border: 1px solid #0f8; border-radius: 8px;
-    overflow: hidden; z-index: 10;
+    position: relative;
+    width: 200px; height: 18px;
+    background: rgba(0,0,0,0.65);
+    border: 1px solid #0f8; border-radius: 9px;
+    overflow: hidden;
     box-shadow: 0 0 15px rgba(0,255,136,0.4);
   }
   #hpFill {
@@ -86,10 +86,17 @@
     box-shadow: 0 0 10px #0f8;
   }
   #hpFill.low { background: linear-gradient(90deg, #f33, #f80); box-shadow: 0 0 10px #f33; }
+  #hpText {
+    position: absolute; inset: 0;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 11px; font-weight: 800; letter-spacing: 1px;
+    color: #001a10; text-shadow: 0 0 6px rgba(255,255,255,0.55);
+    pointer-events: none;
+  }
 
   /* Босс HP-бар */
   #bossBar {
-    position: fixed; top: max(146px, calc(env(safe-area-inset-top) + 146px));
+    position: fixed; top: max(112px, calc(env(safe-area-inset-top) + 112px));
     left: 50%; transform: translateX(-50%);
     width: 80%; max-width: 600px;
     height: 22px; background: rgba(0,0,0,0.7);
@@ -214,7 +221,8 @@
     border: 1px solid #0ff;
   }
   .shopTab {
-    padding: 10px 24px;
+    flex: 1;
+    padding: 10px 12px;
     border-radius: 26px;
     font-weight: 700; font-size: 13px;
     letter-spacing: 1.5px;
@@ -229,6 +237,12 @@
     background: linear-gradient(135deg, #0ff, #08f);
     color: #000;
     box-shadow: 0 0 20px rgba(0,255,255,0.6);
+  }
+
+  .skinSwatch {
+    width: 46px; height: 46px; border-radius: 12px; flex-shrink: 0;
+    border: 2px solid rgba(255,255,255,0.35);
+    box-shadow: 0 0 14px rgba(0,0,0,0.5), inset 0 -8px 14px rgba(0,0,0,0.35);
   }
 
   #shopGrid {
@@ -380,6 +394,25 @@
   }
   #musicToggle.off { color: #666; border-color: #444; }
 
+  #hitMarker {
+    position: fixed; left: 50%; top: 50%; width: 42px; height: 42px;
+    margin: -21px 0 0 -21px; pointer-events: none; z-index: 12; opacity: 0;
+  }
+  #hitMarker i {
+    position: absolute; width: 3px; height: 12px; border-radius: 2px;
+    background: #fff; box-shadow: 0 0 8px #fff, 0 0 16px #0ff;
+  }
+  #hitMarker i:nth-child(1) { left: 4px;  top: 4px;  transform: rotate(45deg); }
+  #hitMarker i:nth-child(2) { right: 4px; top: 4px;  transform: rotate(-45deg); }
+  #hitMarker i:nth-child(3) { left: 4px;  bottom: 4px; transform: rotate(-45deg); }
+  #hitMarker i:nth-child(4) { right: 4px; bottom: 4px; transform: rotate(45deg); }
+  #hitMarker.show { animation: hitPop 0.24s ease-out; }
+  @keyframes hitPop {
+    0%   { opacity: 0; transform: scale(0.55); }
+    25%  { opacity: 1; transform: scale(1.12); }
+    100% { opacity: 0; transform: scale(1.4); }
+  }
+
   #hitFlash {
     position: fixed; inset: 0;
     background: radial-gradient(circle, transparent 40%, rgba(255,0,0,0.6));
@@ -477,16 +510,19 @@
 <div id="locPanel" style="display:none">🌿 GREEN VALLEY</div>
 
 <div id="hud" style="display:none">
-  <div class="panel"><span class="label">SCORE</span><span class="value" id="scoreValue">0</span></div>
-  <div class="panel red"><span class="label">💀 KILLS</span><span class="value" id="killValue">0</span></div>
-  <div class="panel gold"><span class="label">🪙 COINS</span><span class="value" id="coinValue">0</span></div>
+  <div class="hudRow">
+    <div class="panel"><span class="label">SCORE</span><span class="value" id="scoreValue">0</span></div>
+    <div class="panel red"><span class="label">💀 KILLS</span><span class="value" id="killValue">0</span></div>
+    <div class="panel gold"><span class="label">🪙 COINS</span><span class="value" id="coinValue">0</span></div>
+  </div>
+  <div id="hpBar" style="display:none"><div id="hpFill"></div><span id="hpText">HP 100 / 100</span></div>
 </div>
-<div id="hpBar" style="display:none"><div id="hpFill"></div></div>
 <div id="bossBar" style="display:none">
   <div id="bossFill"></div>
   <div id="bossLabel">BOSS</div>
 </div>
 <div id="hitFlash"></div>
+<div id="hitMarker"><i></i><i></i><i></i><i></i></div>
 <div id="pickupToast"></div>
 <div id="crosshair"></div>
 <div id="statusBar">
@@ -545,6 +581,7 @@
   <div class="shopTabs">
     <button class="shopTab active" data-tab="upgrades">UPGRADES</button>
     <button class="shopTab" data-tab="tank">TANK</button>
+    <button class="shopTab" data-tab="skins">SKINS</button>
   </div>
   <div id="shopGrid"></div>
   <button class="primary" id="continueBtn">CONTINUE →</button>
@@ -1612,6 +1649,136 @@ function initGame() {
     document.getElementById('locPanel').textContent = L.name;
   }
 
+
+  // ===== ПОСТ-ОБРАБОТКА: BLOOM =====
+  var bloomEnabled = true;
+  var rtScene = null, rtBloomA = null, rtBloomB = null;
+  var bloomDbSize = new THREE.Vector2();
+
+  var bloomScene = new THREE.Scene();
+  var bloomCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+  var bloomQuad = new THREE.Mesh(new THREE.PlaneBufferGeometry(2, 2), null);
+  bloomQuad.frustumCulled = false;
+  bloomScene.add(bloomQuad);
+
+  var BLOOM_VERT = 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }';
+
+  var brightMat = new THREE.ShaderMaterial({
+    uniforms: { tDiffuse: { value: null }, threshold: { value: 0.62 } },
+    vertexShader: BLOOM_VERT,
+    fragmentShader: [
+      'uniform sampler2D tDiffuse;',
+      'uniform float threshold;',
+      'varying vec2 vUv;',
+      'void main() {',
+      '  vec3 c = texture2D(tDiffuse, vUv).rgb;',
+      '  float l = max(c.r, max(c.g, c.b));',
+      '  float k = max(0.0, l - threshold) / max(l, 0.0001);',
+      '  gl_FragColor = vec4(c * k, 1.0);',
+      '}'
+    ].join('\n'),
+    depthTest: false, depthWrite: false
+  });
+
+  var blurMat = new THREE.ShaderMaterial({
+    uniforms: { tDiffuse: { value: null }, dir: { value: new THREE.Vector2(0, 0) } },
+    vertexShader: BLOOM_VERT,
+    fragmentShader: [
+      'uniform sampler2D tDiffuse;',
+      'uniform vec2 dir;',
+      'varying vec2 vUv;',
+      'void main() {',
+      '  vec4 s = texture2D(tDiffuse, vUv) * 0.2270270270;',
+      '  s += texture2D(tDiffuse, vUv + dir * 1.3846153846) * 0.3162162162;',
+      '  s += texture2D(tDiffuse, vUv - dir * 1.3846153846) * 0.3162162162;',
+      '  s += texture2D(tDiffuse, vUv + dir * 3.2307692308) * 0.0702702703;',
+      '  s += texture2D(tDiffuse, vUv - dir * 3.2307692308) * 0.0702702703;',
+      '  gl_FragColor = s;',
+      '}'
+    ].join('\n'),
+    depthTest: false, depthWrite: false
+  });
+
+  var compositeMat = new THREE.ShaderMaterial({
+    uniforms: { tDiffuse: { value: null }, tBloom: { value: null }, strength: { value: 0.8 } },
+    vertexShader: BLOOM_VERT,
+    fragmentShader: [
+      'uniform sampler2D tDiffuse;',
+      'uniform sampler2D tBloom;',
+      'uniform float strength;',
+      'varying vec2 vUv;',
+      'void main() {',
+      '  vec3 base = texture2D(tDiffuse, vUv).rgb;',
+      '  vec3 glow = texture2D(tBloom, vUv).rgb;',
+      '  gl_FragColor = vec4(base + glow * strength, 1.0);',
+      '}'
+    ].join('\n'),
+    depthTest: false, depthWrite: false
+  });
+
+  function initBloom() {
+    renderer.getDrawingBufferSize(bloomDbSize);
+    var w = Math.max(2, Math.floor(bloomDbSize.x));
+    var h = Math.max(2, Math.floor(bloomDbSize.y));
+    var opts = {
+      minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter,
+      format: THREE.RGBAFormat, stencilBuffer: false, depthBuffer: true
+    };
+    if (renderer.capabilities.isWebGL2 && THREE.WebGLMultisampleRenderTarget) {
+      rtScene = new THREE.WebGLMultisampleRenderTarget(w, h, {
+        minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter,
+        format: THREE.RGBAFormat, stencilBuffer: false, samples: 4
+      });
+    } else {
+      rtScene = new THREE.WebGLRenderTarget(w, h, opts);
+    }
+    var bw = Math.max(2, Math.floor(w * 0.5));
+    var bh = Math.max(2, Math.floor(h * 0.5));
+    rtBloomA = new THREE.WebGLRenderTarget(bw, bh, opts);
+    rtBloomB = new THREE.WebGLRenderTarget(bw, bh, opts);
+  }
+
+  function resizeBloom() {
+    if (!rtScene) return;
+    renderer.getDrawingBufferSize(bloomDbSize);
+    var w = Math.max(2, Math.floor(bloomDbSize.x));
+    var h = Math.max(2, Math.floor(bloomDbSize.y));
+    rtScene.setSize(w, h);
+    var bw = Math.max(2, Math.floor(w * 0.5));
+    var bh = Math.max(2, Math.floor(h * 0.5));
+    rtBloomA.setSize(bw, bh);
+    rtBloomB.setSize(bw, bh);
+  }
+
+  function renderBloom() {
+    renderer.setRenderTarget(rtScene);
+    renderer.render(scene, camera);
+
+    bloomQuad.material = brightMat;
+    brightMat.uniforms.tDiffuse.value = rtScene.texture;
+    renderer.setRenderTarget(rtBloomA);
+    renderer.render(bloomScene, bloomCam);
+
+    bloomQuad.material = blurMat;
+    blurMat.uniforms.tDiffuse.value = rtBloomA.texture;
+    blurMat.uniforms.dir.value.set(1 / rtBloomA.width, 0);
+    renderer.setRenderTarget(rtBloomB);
+    renderer.render(bloomScene, bloomCam);
+
+    blurMat.uniforms.tDiffuse.value = rtBloomB.texture;
+    blurMat.uniforms.dir.value.set(0, 1 / rtBloomA.height);
+    renderer.setRenderTarget(rtBloomA);
+    renderer.render(bloomScene, bloomCam);
+
+    bloomQuad.material = compositeMat;
+    compositeMat.uniforms.tDiffuse.value = rtScene.texture;
+    compositeMat.uniforms.tBloom.value = rtBloomA.texture;
+    renderer.setRenderTarget(null);
+    renderer.render(bloomScene, bloomCam);
+  }
+
+  initBloom();
+
   // ===== ТАНК =====
   var tank = new THREE.Group();
   scene.add(tank);
@@ -1682,6 +1849,22 @@ function initGame() {
   // Базовая пушка (заменяется)
   var barrelGroup = new THREE.Group();
   turret.add(barrelGroup);
+  function applySkin(key) {
+    var sk = SKINS_DATA[0];
+    for (var i = 0; i < SKINS_DATA.length; i++) if (SKINS_DATA[i].key === key) sk = SKINS_DATA[i];
+    hullMat.color.setHex(sk.hull);
+    hullMat.emissive.setHex(sk.hull).multiplyScalar(0.22);
+    hullMat.metalness = sk.metal; hullMat.roughness = sk.rough;
+    turretMat.color.setHex(sk.turret);
+    turretMat.emissive.setHex(sk.turret).multiplyScalar(0.26);
+    turretMat.metalness = sk.metal; turretMat.roughness = sk.rough * 0.8;
+    turretSensorMat.color.setHex(sk.sensor);
+    turretSensorMat.emissive.setHex(sk.sensor);
+    trackMat.color.setHex(sk.track);
+    wheelMat.color.setHex(sk.wheel);
+    barrelMat.color.setHex(sk.barrel);
+  }
+
   function buildWeapon(type) {
     // Очистка
     while (barrelGroup.children.length) barrelGroup.remove(barrelGroup.children[0]);
@@ -1753,6 +1936,35 @@ function initGame() {
   var rocketGlowMat = new THREE.SpriteMaterial({ map: glowTex, color: 0xff5522, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, opacity: 0.9 });
   rocketGlowMat.__shared = true;
 
+  var tracerGeo = new THREE.CylinderGeometry(0.055, 0.055, 1.9, 6, 1, true);
+  tracerGeo.rotateX(Math.PI / 2);
+  tracerGeo.translate(0, 0, 0.95);
+  tracerGeo.__shared = true;
+  var tracerMat = new THREE.MeshBasicMaterial({
+    color: 0xffd98a, transparent: true, opacity: 0.5,
+    blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide
+  });
+  tracerMat.__shared = true;
+  var rocketTracerGeo = new THREE.CylinderGeometry(0.14, 0.05, 2.6, 6, 1, true);
+  rocketTracerGeo.rotateX(Math.PI / 2);
+  rocketTracerGeo.translate(0, 0, 1.3);
+  rocketTracerGeo.__shared = true;
+  var rocketGeo = new THREE.CylinderGeometry(0.1, 0.15, 0.5, 8);
+  rocketGeo.rotateX(-Math.PI / 2);
+  rocketGeo.__shared = true;
+  var rocketBodyMat = new THREE.MeshStandardMaterial({ color: 0xff4444, emissive: 0xff2200, emissiveIntensity: 2 });
+  rocketBodyMat.__shared = true;
+  var rocketTracerMat = new THREE.MeshBasicMaterial({
+    color: 0xff8844, transparent: true, opacity: 0.42,
+    blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide
+  });
+  rocketTracerMat.__shared = true;
+
+  function attachTracer(mesh, geo, mat, dir) {
+    mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, -1), dir);
+    mesh.add(new THREE.Mesh(geo, mat));
+  }
+
   function attachGlow(mesh, mat, size) {
     var sp = new THREE.Sprite(mat);
     sp.scale.setScalar(size);
@@ -1772,6 +1984,7 @@ function initGame() {
         attachGlow(b, bulletGlowMat, 1.5);
         var dir = new THREE.Vector3(0, 0, -1).applyQuaternion(turret.getWorldQuaternion(new THREE.Quaternion()));
         dir.applyAxisAngle(new THREE.Vector3(0,1,0), a * 0.15);
+        attachTracer(b, tracerGeo, tracerMat, dir);
         scene.add(b);
         bullets.push({ mesh: b, dir: dir, speed: 55, life: 1.5, damage: 1 });
       }
@@ -1782,15 +1995,12 @@ function initGame() {
     if (wType === 'rocket') {
       // Ракеты самонаводящиеся
       muzzles.forEach(function(mz) {
-        var r = new THREE.Mesh(
-          new THREE.CylinderGeometry(0.1, 0.15, 0.5, 8),
-          new THREE.MeshStandardMaterial({ color: 0xff4444, emissive: 0xff2200, emissiveIntensity: 2 })
-        );
+        var r = new THREE.Mesh(rocketGeo, rocketBodyMat);
         var worldPos = new THREE.Vector3();
         mz.getWorldPosition(worldPos);
         r.position.copy(worldPos);
         var dir = new THREE.Vector3(0, 0, -1).applyQuaternion(turret.getWorldQuaternion(new THREE.Quaternion()));
-        r.rotation.x = Math.PI/2;
+        attachTracer(r, rocketTracerGeo, rocketTracerMat, dir);
         attachGlow(r, rocketGlowMat, 2.0);
         scene.add(r);
         rockets.push({ mesh: r, dir: dir, speed: 40, life: 3, damage: 2, target: null });
@@ -1808,6 +2018,7 @@ function initGame() {
       b.position.copy(worldPos);
       attachGlow(b, bulletGlowMat, 1.5);
       var dir = new THREE.Vector3(0, 0, -1).applyQuaternion(turret.getWorldQuaternion(new THREE.Quaternion()));
+      attachTracer(b, tracerGeo, tracerMat, dir);
       scene.add(b);
       bullets.push({ mesh: b, dir: dir, speed: 60, life: 2, damage: damage });
       spawnFlash(worldPos);
@@ -2217,7 +2428,9 @@ function initGame() {
       damage: 0, speed: 0, hp: 0, fireRate: 0, bomb: 0, magnet: 0
     },
     ownedWeapons: ['cannon'],
-    ownedArmor: ['light']
+    ownedArmor: ['light'],
+    skin: 'classic',
+    ownedSkins: ['classic']
   };
 
   try {
@@ -2235,6 +2448,9 @@ function initGame() {
       if (p.armor) game.armor = p.armor;
       if (p.ownedWeapons) game.ownedWeapons = p.ownedWeapons;
       if (p.ownedArmor) game.ownedArmor = p.ownedArmor;
+      if (p.ownedSkins) game.ownedSkins = p.ownedSkins;
+      if (p.skin) game.skin = p.skin;
+      if (game.ownedSkins.indexOf('classic') < 0) game.ownedSkins.push('classic');
     }
   } catch(e) {}
 
@@ -2246,7 +2462,9 @@ function initGame() {
         weapon: game.weapon,
         armor: game.armor,
         ownedWeapons: game.ownedWeapons,
-        ownedArmor: game.ownedArmor
+        ownedArmor: game.ownedArmor,
+        skin: game.skin,
+        ownedSkins: game.ownedSkins
       }));
     } catch(e) {}
   }
@@ -2257,9 +2475,16 @@ function initGame() {
   var coinEl = document.getElementById('coinValue');
   var hpFill = document.getElementById('hpFill');
   var hpBar = document.getElementById('hpBar');
+  var hpText = document.getElementById('hpText');
   var bossBar = document.getElementById('bossBar');
   var bossFill = document.getElementById('bossFill');
   var hitFlash = document.getElementById('hitFlash');
+  var hitMarkerEl = document.getElementById('hitMarker');
+  function showHitMarker() {
+    hitMarkerEl.classList.remove('show');
+    void hitMarkerEl.offsetWidth;
+    hitMarkerEl.classList.add('show');
+  }
   var pickupToast = document.getElementById('pickupToast');
   var bombCountEl = document.getElementById('bombCount');
   var bombBtn = document.getElementById('bombBtn');
@@ -2298,6 +2523,16 @@ function initGame() {
     { key: 'double', icon: '🔫🔫', name: 'DUAL CANNON', desc: 'Двойной выстрел', cost: 100 },
     { key: 'rocket', icon: '🚀', name: 'ROCKETS', desc: 'Самонаводящиеся ракеты', cost: 250 },
     { key: 'shotgun', icon: '💥', name: 'SHOTGUN', desc: 'Веер из 3 пуль', cost: 150 }
+  ];
+
+  var SKINS_DATA = [
+    { key: 'classic', name: 'CLASSIC',  desc: 'Заводской зелёный',      cost: 0,    hull: 0x2a5a3a, turret: 0x3a7a4a, sensor: 0x00ffcc, track: 0x222222, wheel: 0x555555, barrel: 0x333333, metal: 0.5,  rough: 0.5 },
+    { key: 'crimson', name: 'CRIMSON',  desc: 'Багровый рейд',          cost: 500,  hull: 0x6b1a20, turret: 0x8f2733, sensor: 0xff3355, track: 0x1a1214, wheel: 0x4a2a2a, barrel: 0x2a1a1a, metal: 0.6,  rough: 0.35 },
+    { key: 'arctic',  name: 'ARCTIC',   desc: 'Арктический камуфляж',   cost: 800,  hull: 0xc2d8ea, turret: 0xe4f1fb, sensor: 0x66ddff, track: 0x2a3a48, wheel: 0x8fa4b6, barrel: 0x50606e, metal: 0.35, rough: 0.6 },
+    { key: 'toxic',   name: 'TOXIC',    desc: 'Кислотный токсин',       cost: 1200, hull: 0x2f4a12, turret: 0x4f7a1c, sensor: 0xaaff00, track: 0x141c0a, wheel: 0x3a4a20, barrel: 0x1f2a10, metal: 0.45, rough: 0.45 },
+    { key: 'gold',    name: 'GOLD',     desc: 'Золото пустошей',        cost: 1800, hull: 0x8a6410, turret: 0xc09214, sensor: 0xffe066, track: 0x2a2008, wheel: 0x6a5210, barrel: 0x4a3a08, metal: 0.95, rough: 0.22 },
+    { key: 'void',    name: 'VOID',     desc: 'Пустотный сплав',        cost: 2600, hull: 0x1b1230, turret: 0x2c1c4c, sensor: 0xb040ff, track: 0x0d0a16, wheel: 0x241a38, barrel: 0x140e22, metal: 0.7,  rough: 0.3 },
+    { key: 'chrome',  name: 'CHROME',   desc: 'Зеркальная полировка',   cost: 3400, hull: 0x9aa4b0, turret: 0xd6e0ea, sensor: 0xffffff, track: 0x3a4048, wheel: 0x8a929c, barrel: 0x5a626c, metal: 1.0,  rough: 0.08 }
   ];
 
   var ARMOR_DATA = [
@@ -2424,6 +2659,47 @@ function initGame() {
               game.totalCoins -= a.cost;
               game.ownedArmor.push(a.key);
               game.armor = a.key;
+              saveProgress(); renderShop();
+            }
+          });
+        }
+        shopGrid.appendChild(div);
+      });
+    } else if (currentTab === 'skins') {
+      SKINS_DATA.forEach(function(sk) {
+        var owned = game.ownedSkins.indexOf(sk.key) >= 0;
+        var equipped = game.skin === sk.key;
+        var canAfford = game.totalCoins >= sk.cost;
+        var div = document.createElement('div');
+        div.className = 'upgrade' + (equipped ? ' owned' : '') + (!owned && !canAfford ? ' locked' : '');
+        var c1 = new THREE.Color(sk.hull).getStyle();
+        var c2 = new THREE.Color(sk.turret).getStyle();
+        var c3 = new THREE.Color(sk.sensor).getStyle();
+        div.innerHTML =
+          '<div class="skinSwatch" style="background:linear-gradient(140deg,' + c1 + ' 0%,' + c2 + ' 62%,' + c3 + ' 100%)"></div>' +
+          '<div class="info">' +
+            '<div class="name">' + sk.name + (equipped ? ' ✓' : '') + '</div>' +
+            '<div class="desc">' + sk.desc + '</div>' +
+            '<div class="level">' + (owned ? (equipped ? 'ACTIVE' : 'НАЖМИ ЧТОБЫ НАДЕТЬ') : 'SKIN') + '</div>' +
+          '</div>' +
+          '<div class="cost">' + (owned ? (equipped ? 'ACTIVE' : 'EQUIP') : '🪙 ' + sk.cost) + '</div>';
+        if (owned) {
+          if (!equipped) {
+            div.addEventListener('click', function(e) {
+              e.stopPropagation();
+              game.skin = sk.key;
+              applySkin(sk.key);
+              saveProgress(); renderShop();
+            });
+          }
+        } else if (canAfford) {
+          div.addEventListener('click', function(e) {
+            e.stopPropagation();
+            if (game.totalCoins >= sk.cost) {
+              game.totalCoins -= sk.cost;
+              game.ownedSkins.push(sk.key);
+              game.skin = sk.key;
+              applySkin(sk.key);
               saveProgress(); renderShop();
             }
           });
@@ -2793,6 +3069,7 @@ function initGame() {
   bindClick(musicBtn, function() { updateMusicBtn(AudioEngine.toggle()); });
 
   // Инициализация локации
+  applySkin(game.skin);
   buildLocation(game.currentLoc);
 
   // ===== ЦИКЛ =====
@@ -2845,6 +3122,7 @@ function initGame() {
           renderer.setPixelRatio(Math.max(1, renderer.getPixelRatio() * 0.75));
         } else if (slowWindows >= 2 && !lowQuality) {
           lowQuality = true;
+          bloomEnabled = false;
           if (skyMesh) { scene.remove(skyMesh); skyMesh = null; }
         }
       } else {
@@ -2938,7 +3216,14 @@ function initGame() {
       }
     });
 
-    renderer.render(scene, camera);
+    if (bloomEnabled && rtScene) {
+      renderer.getDrawingBufferSize(bloomDbSize);
+      if (rtScene.width !== Math.floor(bloomDbSize.x) || rtScene.height !== Math.floor(bloomDbSize.y)) resizeBloom();
+      renderBloom();
+    } else {
+      renderer.setRenderTarget(null);
+      renderer.render(scene, camera);
+    }
   }
 
   function updateGame(dt) {
@@ -3068,6 +3353,7 @@ function initGame() {
         if (segDist(en.mesh.position.x, en.mesh.position.z, prevX, prevZ, b.mesh.position.x, b.mesh.position.z) < 1.4 && Math.abs(dy) < 1.6) {
           en.hp -= (b.damage || 1) + game.upgrades.damage;
           spawnExplosion(b.mesh.position.clone(), 0xffaa00, 0.8);
+          showHitMarker();
           hit = true;
           if (en.hp <= 0) enemyKilled(en, eni);
           break;
@@ -3082,6 +3368,7 @@ function initGame() {
         if (Math.abs(bdx) < 3 && Math.abs(bdz) < 3.5 && b.mesh.position.y < 5) {
           boss.hp -= (b.damage || 1) + game.upgrades.damage;
           spawnExplosion(b.mesh.position.clone(), 0xffaa00, 0.8);
+          showHitMarker();
           hit = true;
         }
       }
@@ -3410,6 +3697,7 @@ function initGame() {
     var hpPct = Math.max(0, game.hp / game.maxHp * 100);
     hpFill.style.width = hpPct + '%';
     hpFill.classList.toggle('low', hpPct < 30);
+    hpText.textContent = 'HP ' + Math.ceil(Math.max(0, game.hp)) + ' / ' + Math.round(game.maxHp);
 
     var mult = comboMultiplier();
     if (game.combo > 1) {
@@ -3446,6 +3734,10 @@ function initGame() {
     game.distance += dt;
     game.score += dt * 10;
   }
+
+  window.addEventListener('keydown', function(e) {
+    if (e.code === 'KeyB') bloomEnabled = !bloomEnabled;
+  });
 
   window.addEventListener('resize', function() {
     camera.aspect = window.innerWidth / window.innerHeight;

@@ -3,11 +3,19 @@
 Браузерная 3D-игра на Three.js: танковый выживач с волнами врагов, боссами, магазином и апгрейдами.
 
 **Играть:** https://r1aven15.github.io/neon-tank-3d/
-**Android APK:** [скачать](https://github.com/r1aven15/neon-tank-3d/releases/download/v1.1/neon-tank-3d.apk) · [все релизы](https://github.com/r1aven15/neon-tank-3d/releases)
+**Android APK:** [v1.2](https://github.com/r1aven15/neon-tank-3d/releases/download/v1.2/neon-tank-3d.apk) · [всегда свежий с сайта](https://r1aven15.github.io/neon-tank-3d/neon-tank-3d.apk) · [все релизы](https://github.com/r1aven15/neon-tank-3d/releases)
 
 | Игра | APK |
 |---|---|
 | ![QR игра](qr-game.png) | ![QR APK](qr-apk.png) |
+
+## v1.2 — bloom, скины, трассеры
+- **Настоящий bloom**: bright-pass → гауссово размытие (2 прохода, половинное разрешение) → аддитивная композиция, MSAA 4x в WebGL2
+- **Скины танка** (вкладка SKINS): 7 расцветок — Classic, Crimson, Arctic, Toxic, Gold, Void, Chrome; покупка один раз, кнопка EQUIP, сохраняется в localStorage
+- **Трассеры пуль и ракет** — аддитивные полосы за снарядом
+- **Хит-маркер** в центре экрана при попадании по врагу/боссу
+- **Полоса HP перенесена наверх** (под панель SCORE/KILLS/COINS) и показывает `HP 100 / 100` — больше не закрывает обзор
+- Bloom отключается автоматически при падении FPS (и клавишей B)
 
 ## v1.1 — графика и музыка
 - Синтвейв-небо на шейдере (градиент, полосатое солнце, звёзды) под каждую локацию
@@ -20,7 +28,7 @@
 - Процедурная музыка (синтвейв, 110–140 BPM) и звуки на Web Audio API — ни одного внешнего файла
 - 4 локации: Green Valley, Desert, Snow (лёд), Lava City (обжигающие зоны)
 - Типы врагов grunt / scout / brute, волны каждые 30 с, босс с двумя фазами каждые ~70 с
-- Магазин: 6 апгрейдов + 4 оружия + 3 брони, всё в localStorage
+- Магазин: 6 апгрейдов + 4 оружия + 3 брони + 7 скинов, всё в localStorage
 - Комбо-множитель до ×5, баффы щита и скорострельности
 
 ## Управление
@@ -28,7 +36,7 @@
 - ПК: WASD/стрелки, мышь — прицел, ЛКМ — огонь, Пробел — бомба
 
 ## APK
-- Android 6+, ~230 КБ, работает офлайн (Three.js зашит в ассеты)
+- Android 6+, ~237 КБ, работает офлайн (Three.js зашит в ассеты)
 - WebView-обёртка: `android/src/dev/r1aven15/neontank/MainActivity.java`
 - Сборка без Gradle: `cd android && ANDROID_HOME=/opt/android-sdk ./build_apk.sh`
 - Keystore: `android/neontank.keystore` (пароль `neontank`) — обновления ставятся поверх
