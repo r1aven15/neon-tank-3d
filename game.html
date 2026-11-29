@@ -55,20 +55,21 @@
   .panel.red { border-color: #f33; color: #f55; text-shadow: 0 0 6px #f33; box-shadow: 0 0 18px rgba(255,50,50,0.45); }
 
   #locPanel {
-    position: fixed; top: max(122px, calc(env(safe-area-inset-top) + 122px));
-    left: 50%; transform: translateX(-50%);
-    background: rgba(10,15,25,0.85);
-    border: 1px solid #f0f;
-    border-radius: 30px;
-    padding: 8px 22px;
-    color: #f0f; font-weight: 800; letter-spacing: 2px;
-    text-shadow: 0 0 10px #f0f;
-    box-shadow: 0 0 20px rgba(255,0,255,0.4);
+    position: fixed; top: max(62px, calc(env(safe-area-inset-top) + 62px));
+    right: 12px; left: auto; transform: none;
+    background: rgba(10,15,25,0.7);
+    border: 1px solid rgba(255,0,255,0.75);
+    border-radius: 22px;
+    padding: 5px 13px;
+    color: #f0f; font-weight: 800; letter-spacing: 1.4px;
+    text-shadow: 0 0 8px rgba(255,0,255,0.8);
+    box-shadow: 0 0 14px rgba(255,0,255,0.28);
     z-index: 10; pointer-events: none;
-    font-size: 12px; white-space: nowrap;
+    font-size: 11px; white-space: nowrap;
+    opacity: 0.92; transition: opacity 0.6s;
   }
   @media (max-width: 400px) {
-    #locPanel { font-size: 10px; letter-spacing: 1px; padding: 6px 14px; }
+    #locPanel { font-size: 10px; letter-spacing: 1px; padding: 4px 10px; top: max(58px, calc(env(safe-area-inset-top) + 58px)); }
   }
 
   #missionPanel {
@@ -78,6 +79,18 @@
     font-size: 10px; font-weight: 700; color: #ffd84d; letter-spacing: 0.3px;
     white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
   }
+  #modsRow {
+    display: flex; gap: 4px; margin-top: 4px;
+  }
+  #modsRow .modChip {
+    width: 22px; height: 22px; border-radius: 6px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 12px; color: #0ff;
+    background: rgba(0,20,30,0.8);
+    border: 1px solid rgba(0,255,255,0.7);
+    box-shadow: 0 0 8px rgba(0,255,255,0.35);
+  }
+
   #missionBar {
     height: 3px; margin-top: 3px; border-radius: 2px;
     background: rgba(255,255,255,0.15); overflow: hidden;
@@ -242,10 +255,10 @@
   }
   .shopTab {
     flex: 1;
-    padding: 10px 12px;
+    padding: 10px 8px;
     border-radius: 26px;
-    font-weight: 700; font-size: 13px;
-    letter-spacing: 1.5px;
+    font-weight: 700; font-size: 12px;
+    letter-spacing: 1px;
     color: #0ff;
     background: transparent;
     border: none;
@@ -540,6 +553,7 @@
     <span id="missionText">🎯 ЗАДАНИЕ</span>
     <div id="missionBar"><div id="missionFill"></div></div>
   </div>
+  <div id="modsRow" style="display:none"></div>
 </div>
 <div id="bossBar" style="display:none">
   <div id="bossFill"></div>
@@ -606,6 +620,7 @@
     <button class="shopTab active" data-tab="upgrades">UPGRADES</button>
     <button class="shopTab" data-tab="tank">TANK</button>
     <button class="shopTab" data-tab="skins">SKINS</button>
+    <button class="shopTab" data-tab="mods">MODS</button>
   </div>
   <div id="shopGrid"></div>
   <button class="primary" id="continueBtn">CONTINUE →</button>
@@ -1807,7 +1822,7 @@ function initGame() {
   // ===== ЖИВОЙ ФОН ВОКРУГ АРЕНЫ =====
   var backdrop = new THREE.Group();
   scene.add(backdrop);
-  var drones = [], crystals = [], pylons = [];
+  var drones = [], crystals = [], pylons = [], towers = [], traffic = [];
   var bgTmpColor = new THREE.Color();
 
   function buildBackdrop(loc) {
@@ -1817,13 +1832,14 @@ function initGame() {
       disposeObject(old);
     }
     drones.length = 0; crystals.length = 0; pylons.length = 0;
+    towers.length = 0; traffic.length = 0;
     var L = LOCATIONS[loc] || LOCATIONS.green;
     var accent = L.gridColor;
 
     // Светящееся кольцо по границе арены
     var ring = new THREE.Mesh(
       new THREE.TorusGeometry(38.4, 0.16, 6, 72),
-      new THREE.MeshBasicMaterial({ color: accent })
+      new THREE.MeshBasicMaterial({ color: accent, fog: false })
     );
     ring.rotation.x = -Math.PI / 2;
     ring.position.y = 0.08;
@@ -1832,15 +1848,15 @@ function initGame() {
 
     // Неоновые обелиски по периметру
     var pylonMat = new THREE.MeshStandardMaterial({ color: 0x111820, metalness: 0.85, roughness: 0.35 });
-    for (var pi = 0; pi < 14; pi++) {
-      var pa = (pi / 14) * Math.PI * 2 + 0.15;
+    for (var pi = 0; pi < 16; pi++) {
+      var pa = (pi / 16) * Math.PI * 2 + 0.15;
       var pr = 41 + (pi % 3) * 3;
       var ph = 4.5 + (pi % 5) * 2.0;
       var pg = new THREE.Group();
       var shaft = new THREE.Mesh(new THREE.BoxGeometry(1.5, ph, 1.5), pylonMat);
       shaft.position.y = ph / 2;
       pg.add(shaft);
-      var tipMat = new THREE.MeshBasicMaterial({ color: accent });
+      var tipMat = new THREE.MeshBasicMaterial({ color: accent, fog: false });
       var tip = new THREE.Mesh(new THREE.BoxGeometry(2.0, 0.32, 2.0), tipMat);
       tip.position.y = ph + 0.2;
       pg.add(tip);
@@ -1853,7 +1869,37 @@ function initGame() {
       pylons.push({ mat: tipMat, base: accent, phase: pi * 0.7 });
     }
 
-    // Летающие дроны
+    // Дальний город: силуэты башен с горящими окнами
+    var towerMat = new THREE.MeshStandardMaterial({ color: 0x0b1018, metalness: 0.6, roughness: 0.7 });
+    var winMat = new THREE.MeshBasicMaterial({ color: accent, transparent: true, opacity: 0.6, fog: false });
+    for (var ti = 0; ti < 26; ti++) {
+      var ta = (ti / 26) * Math.PI * 2 + 0.31;
+      var tr = 50 + (ti % 4) * 6;
+      var th = 9 + (ti % 6) * 3.6;
+      var tw = 4 + (ti % 3) * 2.4;
+      var tg = new THREE.Group();
+      var tower = new THREE.Mesh(new THREE.BoxGeometry(tw, th, tw), towerMat);
+      tower.position.y = th / 2;
+      tg.add(tower);
+      for (var wi = 0; wi < 4; wi++) {
+        var win = new THREE.Mesh(new THREE.BoxGeometry(tw * 1.02, 0.45, tw * 1.02), winMat);
+        win.position.y = th * (0.15 + wi * 0.22);
+        tg.add(win);
+      }
+      var blink = new THREE.Sprite(new THREE.SpriteMaterial({
+        map: glowTex, color: accent, blending: THREE.AdditiveBlending,
+        transparent: true, depthWrite: false, opacity: 0.8, fog: false
+      }));
+      blink.scale.setScalar(2.6);
+      blink.position.y = th + 0.6;
+      tg.add(blink);
+      enableGlow(blink); enableGlow(win);
+      tg.position.set(Math.cos(ta) * tr, 0, Math.sin(ta) * tr);
+      backdrop.add(tg);
+      towers.push({ light: blink, phase: ti * 0.9 });
+    }
+
+    // Дроны — только за кольцом арены
     var droneMat = new THREE.MeshStandardMaterial({
       color: 0x1b2530, metalness: 0.9, roughness: 0.28,
       emissive: accent, emissiveIntensity: 0.25
@@ -1863,10 +1909,9 @@ function initGame() {
     droneGeo.__shared = true;
     var wingGeo = new THREE.BoxGeometry(2.8, 0.1, 0.65);
     wingGeo.__shared = true;
-    for (var di = 0; di < 7; di++) {
+    for (var di = 0; di < 9; di++) {
       var dr = new THREE.Group();
-      var hullD = new THREE.Mesh(droneGeo, droneMat);
-      dr.add(hullD);
+      dr.add(new THREE.Mesh(droneGeo, droneMat));
       var wing = new THREE.Mesh(wingGeo, droneMat);
       wing.position.z = 0.15;
       dr.add(wing);
@@ -1874,36 +1919,85 @@ function initGame() {
         map: glowTex, color: accent, blending: THREE.AdditiveBlending,
         transparent: true, depthWrite: false, opacity: 0.9
       }));
-      dLight.scale.setScalar(2.0);
+      dLight.scale.setScalar(2.2);
       dLight.position.set(0, 0, -0.9);
       dr.add(dLight);
       enableGlow(dLight);
-      var dirSign = di % 2 === 0 ? 1 : -1;
-      dr.position.y = 6.5 + (di % 4) * 1.6;
       backdrop.add(dr);
       drones.push({
-        mesh: dr, radius: 18 + (di % 5) * 3.6,
-        speed: dirSign * (0.09 + (di % 3) * 0.045),
-        phase: (di / 7) * Math.PI * 2, bob: di * 1.3
+        mesh: dr,
+        radius: 44 + (di % 5) * 4.5,
+        speed: (di % 2 === 0 ? 1 : -1) * (0.06 + (di % 3) * 0.03),
+        phase: (di / 9) * Math.PI * 2,
+        baseY: 10 + (di % 4) * 2.6,
+        bob: di * 1.3
       });
     }
 
-    // Парящие кристаллы
+    // Парящие кристаллы — тоже снаружи
     var cGeo = new THREE.OctahedronGeometry(0.9, 0);
     cGeo.__shared = true;
-    for (var ci = 0; ci < 10; ci++) {
+    for (var ci = 0; ci < 12; ci++) {
       var cMat = new THREE.MeshStandardMaterial({
         color: 0x0d1520, emissive: accent, emissiveIntensity: 1.6,
         metalness: 0.9, roughness: 0.2
       });
       var cr = new THREE.Mesh(cGeo, cMat);
-      var ca = (ci / 10) * Math.PI * 2;
-      var cr2 = 26 + (ci % 4) * 4;
-      cr.position.set(Math.cos(ca) * cr2, 5 + (ci % 5) * 1.8, Math.sin(ca) * cr2);
+      var ca = (ci / 12) * Math.PI * 2;
+      var cr2 = 44 + (ci % 4) * 4;
+      cr.position.set(Math.cos(ca) * cr2, 5 + (ci % 5) * 2.2, Math.sin(ca) * cr2);
       cr.scale.setScalar(0.7 + (ci % 3) * 0.35);
       backdrop.add(cr);
       enableGlow(cr);
       crystals.push({ mesh: cr, mat: cMat, baseY: cr.position.y, phase: ci * 0.9, spin: (ci % 2 ? 1 : -1) * (0.3 + (ci % 3) * 0.15) });
+    }
+
+    // Внешняя неоновая дорога по земле
+    var road = new THREE.Mesh(
+      new THREE.TorusGeometry(44.5, 0.09, 5, 96),
+      new THREE.MeshBasicMaterial({ color: accent, transparent: true, opacity: 0.75, fog: false })
+    );
+    road.rotation.x = -Math.PI / 2;
+    road.position.y = 0.05;
+    backdrop.add(road);
+    enableGlow(road);
+
+    // Воздушный трафик — светящиеся капсулы, носятся по внешнему кругу
+    for (var fi = 0; fi < 12; fi++) {
+      var fMat = new THREE.MeshBasicMaterial({ color: accent, transparent: true, opacity: 0.9, fog: false });
+      var shipGeo = THREE.CapsuleGeometry ? new THREE.CapsuleGeometry(0.22, 1.1, 4, 6) : new THREE.BoxGeometry(0.4, 0.4, 1.4);
+      var ship = new THREE.Mesh(shipGeo, fMat);
+      ship.rotation.z = Math.PI / 2;
+      var fg = new THREE.Group();
+      fg.add(ship);
+      var trail = new THREE.Sprite(new THREE.SpriteMaterial({
+        map: glowTex, color: accent, blending: THREE.AdditiveBlending,
+        transparent: true, depthWrite: false, opacity: 0.85, fog: false
+      }));
+      trail.scale.setScalar(2.4);
+      trail.position.z = 0.9;
+      fg.add(trail);
+      enableGlow(fg);
+      backdrop.add(fg);
+      traffic.push({
+        mesh: fg,
+        radius: 47 + (fi % 5) * 3,
+        speed: (fi % 2 === 0 ? 1 : -1) * (0.22 + (fi % 4) * 0.09),
+        phase: (fi / 12) * Math.PI * 2,
+        baseY: 4 + (fi % 4) * 2.4
+      });
+    }
+
+    // Дальние светящиеся пятна в небе — медленно плывут
+    for (var gi = 0; gi < 4; gi++) {
+      var gm = new THREE.SpriteMaterial({
+        map: glowTex, color: accent, blending: THREE.AdditiveBlending,
+        transparent: true, depthWrite: false, opacity: 0.22
+      });
+      var gsp = new THREE.Sprite(gm);
+      gsp.scale.set(70 + gi * 18, 34 + gi * 8, 1);
+      gsp.position.set(Math.cos(gi * 1.7) * 90, 26 + gi * 6, Math.sin(gi * 1.7) * 90);
+      backdrop.add(gsp);
     }
   }
 
@@ -1913,7 +2007,7 @@ function initGame() {
       var a = d.phase + t * d.speed;
       d.mesh.position.x = Math.cos(a) * d.radius;
       d.mesh.position.z = Math.sin(a) * d.radius;
-      d.mesh.position.y = 6.5 + (i % 4) * 1.6 + Math.sin(t * 0.9 + d.bob) * 0.9;
+      d.mesh.position.y = d.baseY + Math.sin(t * 0.9 + d.bob) * 1.2;
       d.mesh.rotation.y = -a + (d.speed > 0 ? Math.PI / 2 : -Math.PI / 2);
       d.mesh.rotation.z = Math.sin(t * 1.4 + d.bob) * 0.18;
     }
@@ -1923,11 +2017,80 @@ function initGame() {
       cr.mesh.rotation.x += cr.spin * 0.008;
       cr.mesh.position.y = cr.baseY + Math.sin(t * 0.7 + cr.phase) * 0.9;
     }
+    for (var f = 0; f < traffic.length; f++) {
+      var tr = traffic[f];
+      var ta = tr.phase + t * tr.speed;
+      tr.mesh.position.set(Math.cos(ta) * tr.radius, tr.baseY + Math.sin(t * 2 + f) * 0.5, Math.sin(ta) * tr.radius);
+      tr.mesh.rotation.y = -ta + (tr.speed > 0 ? Math.PI / 2 : -Math.PI / 2);
+    }
+    for (var tw = 0; tw < towers.length; tw++) {
+      var to = towers[tw];
+      to.light.material.opacity = 0.25 + 0.65 * Math.abs(Math.sin(t * 1.1 + tw));
+    }
     for (var p = 0; p < pylons.length; p++) {
       var pl = pylons[p];
       var pulse = 0.55 + 0.45 * Math.sin(t * 1.6 + pl.phase);
       bgTmpColor.setHex(pl.base).multiplyScalar(pulse);
       pl.mat.color.copy(bgTmpColor);
+    }
+  }
+
+  // ===== ПТИЦЫ =====
+  var birds = [];
+  var birdTimer = 8;
+  var birdMat = new THREE.MeshStandardMaterial({ color: 0x0d1420, metalness: 0.3, roughness: 0.9 });
+  var birdWingGeo = new THREE.PlaneGeometry(1.15, 0.34);
+  birdWingGeo.__shared = true;
+  var birdBodyGeo = new THREE.ConeGeometry(0.17, 0.95, 4);
+  birdBodyGeo.rotateX(Math.PI / 2);
+  birdBodyGeo.__shared = true;
+
+  function spawnFlock() {
+    var a = rand(0, Math.PI * 2);
+    var sx = Math.cos(a) * 62, sz = Math.sin(a) * 62;
+    var dx = -Math.cos(a), dz = -Math.sin(a);
+    var baseY = 14 + rand(-2, 4);
+    for (var i = 0; i < 6; i++) {
+      var g = new THREE.Group();
+      g.add(new THREE.Mesh(birdBodyGeo, birdMat));
+      var wl = new THREE.Mesh(birdWingGeo, birdMat);
+      var wr = new THREE.Mesh(birdWingGeo, birdMat);
+      wl.position.set(-0.6, 0, 0);
+      wr.position.set(0.6, 0, 0);
+      g.add(wl); g.add(wr);
+      g.position.set(sx + rand(-4, 4), baseY + rand(-2.5, 2.5), sz + rand(-4, 4));
+      g.rotation.y = a + Math.PI / 2;
+      scene.add(g);
+      birds.push({
+        mesh: g, wl: wl, wr: wr,
+        dx: dx, dz: dz,
+        speed: rand(7, 11),
+        phase: rand(0, 6.28)
+      });
+    }
+  }
+
+  function updateBirds(t, dt) {
+    for (var i = birds.length - 1; i >= 0; i--) {
+      var b = birds[i];
+      b.mesh.position.x += b.dx * b.speed * dt;
+      b.mesh.position.z += b.dz * b.speed * dt;
+      var flap = Math.sin(t * 13 + b.phase) * 0.75;
+      b.wl.rotation.z = flap;
+      b.wr.rotation.z = -flap;
+      var dist2 = b.mesh.position.x * b.mesh.position.x + b.mesh.position.z * b.mesh.position.z;
+      if (dist2 > 72 * 72) {
+        scene.remove(b.mesh);
+        disposeObject(b.mesh);
+        birds.splice(i, 1);
+      }
+    }
+    if (birds.length === 0) {
+      birdTimer -= dt;
+      if (birdTimer <= 0) {
+        birdTimer = rand(16, 28);
+        spawnFlock();
+      }
     }
   }
 
@@ -2170,6 +2333,46 @@ function initGame() {
     return sp;
   }
 
+  // ===== МОДИФИКАТОРЫ ОРУЖИЯ =====
+  function applyMods(blt) {
+    if (game.mods.pierce) blt.pierce = (blt.pierce || 0) + 2;
+    if (game.mods.blast) blt.blast = true;
+    if (game.mods.frost) blt.frost = true;
+    if (game.mods.split && !blt.noSplit) {
+      var m2 = blt.mesh.clone();
+      m2.position.copy(blt.mesh.position);
+      m2.rotateY(0.12);
+      scene.add(enableGlow(m2));
+      var d2 = blt.dir.clone().applyAxisAngle(new THREE.Vector3(0, 1, 0), -0.12);
+      var nb = { mesh: m2, dir: d2, speed: blt.speed, life: blt.life, damage: blt.damage, noSplit: true };
+      if (blt.pierce) nb.pierce = blt.pierce;
+      if (blt.blast) nb.blast = true;
+      if (blt.frost) nb.frost = true;
+      bullets.push(nb);
+    }
+  }
+
+  function blastDamage(pos, radius, dmg, skip) {
+    spawnExplosion(pos.clone(), 0xffaa33, 2.6);
+    AudioEngine.explosion();
+    for (var bi2 = enemies.length - 1; bi2 >= 0; bi2--) {
+      var e2 = enemies[bi2];
+      if (e2 === skip) continue;
+      if (e2.mesh.position.distanceTo(pos) < radius) {
+        e2.hp -= Math.max(1, Math.round(dmg * 0.7));
+        if (e2.hp <= 0) enemyKilled(e2, bi2);
+      }
+    }
+    if (boss && boss.mesh.position.distanceTo(pos) < radius + 2.5) boss.hp -= Math.max(1, Math.round(dmg * 0.7));
+    for (var mi2 = miniBosses.length - 1; mi2 >= 0; mi2--) {
+      var mb2 = miniBosses[mi2];
+      if (mb2.mesh.position.distanceTo(pos) < radius + 1.5) {
+        mb2.hp -= Math.max(1, Math.round(dmg * 0.7));
+        if (mb2.hp <= 0) miniBossKilled(mb2, mi2);
+      }
+    }
+  }
+
   function fireBullet() {
     var wType = game.weapon;
     if (wType === 'shotgun') {
@@ -2184,7 +2387,9 @@ function initGame() {
         dir.applyAxisAngle(new THREE.Vector3(0,1,0), a * 0.15);
         attachTracer(b, tracerGeo, tracerMat, dir);
         scene.add(enableGlow(b));
-        bullets.push({ mesh: b, dir: dir, speed: 55, life: 1.5, damage: 1 });
+        var nb2 = { mesh: b, dir: dir, speed: 55, life: 1.5, damage: 1 };
+        bullets.push(nb2);
+        applyMods(nb2);
       }
       spawnFlash(muzzles[0].getWorldPosition(new THREE.Vector3()));
       AudioEngine.fire();
@@ -2234,7 +2439,9 @@ function initGame() {
       var ld = new THREE.Vector3(0, 0, -1).applyQuaternion(turret.getWorldQuaternion(new THREE.Quaternion()));
       attachTracer(lb, laserTracerGeo, laserTracerMat, ld);
       scene.add(enableGlow(lb));
-      bullets.push({ mesh: lb, dir: ld, speed: 95, life: 1.4, damage: 1, pierce: 3, hitSet: [] });
+      var nbl = { mesh: lb, dir: ld, speed: 95, life: 1.4, damage: 1, pierce: 3, hitSet: [] };
+      bullets.push(nbl);
+      applyMods(nbl);
       spawnFlash(wpos);
       AudioEngine.fire();
       return;
@@ -2251,7 +2458,9 @@ function initGame() {
       var dir = new THREE.Vector3(0, 0, -1).applyQuaternion(turret.getWorldQuaternion(new THREE.Quaternion()));
       attachTracer(b, tracerGeo, tracerMat, dir);
       scene.add(enableGlow(b));
-      bullets.push({ mesh: b, dir: dir, speed: 60, life: 2, damage: damage });
+      var nb1 = { mesh: b, dir: dir, speed: 60, life: 2, damage: damage };
+      bullets.push(nb1);
+      applyMods(nb1);
       spawnFlash(worldPos);
     });
     AudioEngine.fire();
@@ -2400,7 +2609,8 @@ function initGame() {
     for (var d = 0; d < en.coins; d++) spawnPickupAt(en.mesh.position.clone(), 'coin');
     scene.remove(en.mesh);
     disposeObject(en.mesh);
-    if (index >= 0) enemies.splice(index, 1);
+    var realIdx = enemies.indexOf(en);
+    if (realIdx >= 0) enemies.splice(realIdx, 1);
     game.kills++;
     missionProgress('kills', 1);
     game.combo++;
@@ -2409,6 +2619,235 @@ function initGame() {
     if (game.combo >= 2) AudioEngine.combo(game.combo);
   }
 
+  // ===== МИНИ-БОССЫ =====
+  var miniBosses = [];
+  var MINI_TYPES = {
+    hunter: { hp: 34, speed: 3.8, color: 0xff2f55, coins: 22, score: 400, name: 'HUNTER' },
+    warden: { hp: 54, speed: 1.5, color: 0xa64bff, coins: 30, score: 600, name: 'WARDEN' }
+  };
+
+  function makeMiniBar(height) {
+    var bg = new THREE.Sprite(new THREE.SpriteMaterial({
+      color: 0x140008, transparent: true, opacity: 0.75, depthWrite: false, depthTest: false
+    }));
+    bg.scale.set(4.4, 0.42, 1);
+    var fill = new THREE.Sprite(new THREE.SpriteMaterial({
+      color: 0xff4466, transparent: true, opacity: 1, depthWrite: false, depthTest: false
+    }));
+    fill.center.set(0, 0.5);
+    fill.scale.set(4.0, 0.28, 1);
+    bg.position.y = height;
+    fill.position.y = height;
+    bg.renderOrder = 10;
+    fill.renderOrder = 11;
+    scene.add(bg);
+    scene.add(fill);
+    return { bg: bg, fill: fill, height: height };
+  }
+
+  function spawnMiniBoss(kind) {
+    if (miniBosses.length >= 2) return;
+    kind = kind || (Math.random() < 0.5 ? 'hunter' : 'warden');
+    var base = MINI_TYPES[kind];
+    var lvl = game.bossLevel || 1;
+    var angle = rand(0, Math.PI * 2);
+    var dist = 26;
+    var group = new THREE.Group();
+    var mat = new THREE.MeshStandardMaterial({
+      color: base.color, metalness: 0.75, roughness: 0.3,
+      emissive: base.color, emissiveIntensity: 0.45
+    });
+    var darkMat2 = new THREE.MeshStandardMaterial({ color: 0x0d0d14, metalness: 0.85, roughness: 0.45 });
+    var turretG = null, muzzleP = null, core = null;
+
+    if (kind === 'hunter') {
+      for (var sg = -1; sg <= 1; sg += 2) {
+        var treadH = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.6, 3.3), darkMat2);
+        treadH.position.set(sg * 1.15, 0.45, 0);
+        treadH.castShadow = true;
+        group.add(treadH);
+      }
+      var hullH = new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.62, 3.0), mat);
+      hullH.position.y = 0.85; hullH.castShadow = true;
+      group.add(hullH);
+      var noseH = new THREE.Mesh(new THREE.BoxGeometry(2.0, 0.9, 0.5), mat);
+      noseH.position.set(0, 0.9, -1.45); noseH.rotation.x = 0.4;
+      group.add(noseH);
+      turretG = new THREE.Group();
+      turretG.position.set(0, 1.35, 0.1);
+      group.add(turretG);
+      var tbH = new THREE.Mesh(new THREE.CylinderGeometry(0.72, 0.85, 0.5, 8), mat);
+      tbH.castShadow = true;
+      turretG.add(tbH);
+      for (var bb = -1; bb <= 1; bb += 2) {
+        var brH = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.12, 1.7, 8), darkMat2);
+        brH.rotation.x = Math.PI / 2;
+        brH.position.set(bb * 0.3, 0.05, -1.25);
+        turretG.add(brH);
+      }
+      muzzleP = new THREE.Object3D();
+      muzzleP.position.set(0, 0.05, -2.1);
+      turretG.add(muzzleP);
+      core = new THREE.Mesh(new THREE.SphereGeometry(0.16, 10, 8),
+        new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xffee66, emissiveIntensity: 3 }));
+      core.position.set(0, 0.28, 0.45);
+      turretG.add(core);
+      enableGlow(core);
+    } else {
+      var shellW = new THREE.Mesh(new THREE.CylinderGeometry(1.9, 1.35, 0.95, 6), mat);
+      shellW.position.y = 3.1; shellW.castShadow = true;
+      group.add(shellW);
+      var ringW = new THREE.Mesh(new THREE.TorusGeometry(2.15, 0.14, 6, 28), darkMat2);
+      ringW.rotation.x = Math.PI / 2;
+      ringW.position.y = 3.05;
+      group.add(ringW);
+      enableGlow(ringW);
+      core = new THREE.Mesh(new THREE.SphereGeometry(0.7, 14, 10),
+        new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: base.color, emissiveIntensity: 3.4 }));
+      core.position.y = 3.1;
+      group.add(core);
+      enableGlow(core);
+      for (var sk = 0; sk < 4; sk++) {
+        var spikeM = new THREE.Mesh(new THREE.ConeGeometry(0.28, 1.1, 5), mat);
+        var sa = (sk / 4) * Math.PI * 2;
+        spikeM.position.set(Math.cos(sa) * 2.2, 3.05, Math.sin(sa) * 2.2);
+        spikeM.rotation.z = Math.PI / 2;
+        spikeM.rotation.y = -sa;
+        group.add(spikeM);
+      }
+      muzzleP = new THREE.Object3D();
+      muzzleP.position.set(0, 3.1, -1.6);
+      group.add(muzzleP);
+    }
+
+    group.position.set(Math.cos(angle) * dist, 0, Math.sin(angle) * dist);
+    scene.add(group);
+
+    var hpMax = Math.round(base.hp * (1 + (lvl - 1) * 0.35) * (1 + game.distance / 400));
+    var bars = makeMiniBar(kind === 'hunter' ? 3.1 : 5.2);
+    miniBosses.push({
+      mesh: group, kind: kind, base: base,
+      turret: turretG, muzzle: muzzleP, core: core,
+      hp: hpMax, maxHp: hpMax,
+      speed: base.speed * (1 + (lvl - 1) * 0.05),
+      fireCooldown: rand(1.2, 2),
+      strafeDir: Math.random() < 0.5 ? 1 : -1,
+      strafeTimer: 0,
+      bars: bars,
+      spinPhase: rand(0, 6.28)
+    });
+    AudioEngine.bossRoar();
+    showToast('⚠️ MINI BOSS: ' + base.name);
+  }
+
+  function miniBossKilled(mb, index) {
+    var mbPos = mb.mesh.position.clone().setY(1.6);
+    spawnExplosion(mbPos, mb.base.color, 6);
+    spawnDebris(mbPos, mb.base.color, 14, 0.45);
+    AudioEngine.explosion();
+    AudioEngine.enemyDeath();
+    for (var ci2 = 0; ci2 < mb.base.coins; ci2++) spawnPickupAt(mb.mesh.position.clone(), 'coin');
+    game.score += Math.round(mb.base.score * comboMultiplier());
+    game.kills++;
+    game.combo++;
+    game.comboTimer = 3;
+    missionProgress('mini', 1);
+    scene.remove(mb.mesh);
+    disposeObject(mb.mesh);
+    scene.remove(mb.bars.bg);
+    scene.remove(mb.bars.fill);
+    var mbRealIdx = miniBosses.indexOf(mb);
+    if (mbRealIdx >= 0) miniBosses.splice(mbRealIdx, 1);
+    showToast('💀 ' + mb.base.name + ' УНИЧТОЖЕН  +' + mb.base.score);
+  }
+
+  function updateMiniBosses(dt, t) {
+    for (var i = miniBosses.length - 1; i >= 0; i--) {
+      var mb = miniBosses[i];
+      var dx = tank.position.x - mb.mesh.position.x;
+      var dz = tank.position.z - mb.mesh.position.z;
+      var dd = Math.sqrt(dx * dx + dz * dz) || 0.001;
+
+      var keep = mb.kind === 'hunter' ? 11 : 14;
+      var mvx = 0, mvz = 0;
+      if (dd > keep + 2) { mvx = dx / dd; mvz = dz / dd; }
+      else if (dd < keep - 3) { mvx = -dx / dd; mvz = -dz / dd; }
+
+      mb.strafeTimer -= dt;
+      if (mb.strafeTimer <= 0) {
+        mb.strafeTimer = rand(2.5, 4.5);
+        mb.strafeDir *= -1;
+      }
+      if (mb.kind === 'hunter') {
+        mvx += (-dz / dd) * mb.strafeDir * 1.1;
+        mvz += (dx / dd) * mb.strafeDir * 1.1;
+      }
+      var len = Math.sqrt(mvx * mvx + mvz * mvz);
+      if (len > 0.001) {
+        mb.mesh.position.x += (mvx / len) * mb.speed * dt;
+        mb.mesh.position.z += (mvz / len) * mb.speed * dt;
+      }
+
+      if (mb.kind === 'hunter') {
+        var bodyAim = Math.atan2(dx, dz);
+        var bdy = bodyAim - mb.mesh.rotation.y;
+        while (bdy > Math.PI) bdy -= Math.PI * 2;
+        while (bdy < -Math.PI) bdy += Math.PI * 2;
+        mb.mesh.rotation.y += bdy * Math.min(1, dt * 2.5);
+        if (mb.turret) {
+          var rel2 = bodyAim - mb.mesh.rotation.y;
+          while (rel2 > Math.PI) rel2 -= Math.PI * 2;
+          while (rel2 < -Math.PI) rel2 += Math.PI * 2;
+          var dft = rel2 - mb.turret.rotation.y;
+          while (dft > Math.PI) dft -= Math.PI * 2;
+          while (dft < -Math.PI) dft += Math.PI * 2;
+          mb.turret.rotation.y += dft * Math.min(1, dt * 5);
+        }
+      } else {
+        mb.mesh.rotation.y += dt * 0.6;
+        mb.mesh.position.y = Math.sin(t * 1.3 + mb.spinPhase) * 0.35;
+        mb.core.rotation.y += dt * 2;
+      }
+
+      mb.fireCooldown -= dt;
+      if (mb.fireCooldown <= 0 && dd < 30) {
+        var mp = new THREE.Vector3();
+        mb.muzzle.getWorldPosition(mp);
+        var target = tank.position.clone().setY(1);
+        if (mb.kind === 'hunter') {
+          mb.fireCooldown = rand(1.6, 2.3);
+          for (var sp2 = -1; sp2 <= 1; sp2++) {
+            var b1 = new THREE.Mesh(bulletGeo, enemyBulletMat);
+            b1.position.copy(mp);
+            var dir1 = new THREE.Vector3().subVectors(target, mp).normalize();
+            dir1.applyAxisAngle(new THREE.Vector3(0, 1, 0), sp2 * 0.14);
+            scene.add(enableGlow(b1));
+            enemyBullets.push({ mesh: b1, dir: dir1, speed: 26, life: 3, damage: 6 });
+          }
+        } else {
+          mb.fireCooldown = rand(2.4, 3.2);
+          mb.spinPhase += 0.9;
+          for (var sp3 = 0; sp3 < 8; sp3++) {
+            var b2 = new THREE.Mesh(bulletGeo, enemyBulletMat);
+            b2.position.copy(mp);
+            var dir2 = new THREE.Vector3().subVectors(target, mp).normalize();
+            dir2.applyAxisAngle(new THREE.Vector3(0, 1, 0), (sp3 / 8) * Math.PI * 2 + mb.spinPhase);
+            scene.add(enableGlow(b2));
+            enemyBullets.push({ mesh: b2, dir: dir2, speed: 17, life: 4, damage: 4 });
+          }
+        }
+        spawnFlash(mp);
+        AudioEngine.fire();
+      }
+
+      var barY = (mb.kind === 'hunter' ? 2.9 : 5.1);
+      mb.bars.bg.position.set(mb.mesh.position.x, barY, mb.mesh.position.z);
+      mb.bars.bg.scale.set(4.4, 0.42, 1);
+      var frac = Math.max(0, mb.hp / mb.maxHp);
+      mb.bars.fill.position.set(mb.mesh.position.x - 2.0, barY, mb.mesh.position.z + 0.02);
+      mb.bars.fill.scale.set(4.0 * frac, 0.28, 1);
+    }
+  }
   // ===== БОСС =====
   var boss = null;
   function spawnBoss() {
@@ -2714,7 +3153,9 @@ function initGame() {
     skin: 'classic',
     ownedSkins: ['classic'],
     mission: null,
-    missionIndex: 0
+    missionIndex: 0,
+    mods: { split: false, pierce: false, blast: false, frost: false },
+    ownedMods: []
   };
 
   try {
@@ -2735,6 +3176,10 @@ function initGame() {
       if (p.ownedSkins) game.ownedSkins = p.ownedSkins;
       if (p.skin) game.skin = p.skin;
       if (game.ownedSkins.indexOf('classic') < 0) game.ownedSkins.push('classic');
+      if (p.ownedMods) {
+        game.ownedMods = p.ownedMods;
+        p.ownedMods.forEach(function(k) { if (game.mods.hasOwnProperty(k)) game.mods[k] = true; });
+      }
     }
   } catch(e) {}
 
@@ -2748,7 +3193,8 @@ function initGame() {
         ownedWeapons: game.ownedWeapons,
         ownedArmor: game.ownedArmor,
         skin: game.skin,
-        ownedSkins: game.ownedSkins
+        ownedSkins: game.ownedSkins,
+        ownedMods: game.ownedMods
       }));
     } catch(e) {}
   }
@@ -2764,7 +3210,8 @@ function initGame() {
     { type: 'trees',   amount: 4,  reward: 45,  text: 'Снеси 4 дерева' },
     { type: 'survive', amount: 30, reward: 90,  text: '30 с без урона' },
     { type: 'drift',   amount: 120, reward: 55, text: 'Проедь 120 м' },
-    { type: 'boss',    amount: 1,  reward: 160, text: 'Убей босса' }
+    { type: 'boss',    amount: 1,  reward: 160, text: 'Убей босса' },
+    { type: 'mini',    amount: 1,  reward: 120, text: 'Убей мини-босса' }
   ];
 
   function newMission() {
@@ -2882,6 +3329,13 @@ function initGame() {
     { key: 'digital', name: 'DIGITAL',  desc: 'Цифровой камуфляж',      cost: 2000, pattern: 'digital', hull: 0x233a20, turret: 0x33502c, sensor: 0x9dff3c, track: 0x10180e, wheel: 0x2a3a24, barrel: 0x18200f, metal: 0.55, rough: 0.45 },
     { key: 'hextech', name: 'HEXTECH',  desc: 'Соты и неон',            cost: 2400, pattern: 'hex',     hull: 0x0d2b33, turret: 0x134c58, sensor: 0x00ffd5, track: 0x08161a, wheel: 0x18414c, barrel: 0x0a1e24, metal: 0.75, rough: 0.25 },
     { key: 'racer',   name: 'RACER',    desc: 'Гоночные полосы',        cost: 2900, pattern: 'stripes', hull: 0xd0202a, turret: 0xf0f0f0, sensor: 0xffaa33, track: 0x141414, wheel: 0xb0b0b0, barrel: 0x2a2a2a, metal: 0.6,  rough: 0.3 }
+  ];
+
+  var MODS_DATA = [
+    { key: 'split',  name: 'SPLIT SHOT',  desc: 'Двойной выстрел под углом',      cost: 1200, icon: '⧉' },
+    { key: 'pierce', name: 'PIERCER',     desc: '+2 пробития любому оружию',      cost: 900,  icon: '➤' },
+    { key: 'blast',  name: 'BLAST ROUNDS',desc: 'Взрыв 2.6 м при попадании',      cost: 1500, icon: '💣' },
+    { key: 'frost',  name: 'CRYO ROUNDS', desc: 'Замедляет врага на 2 с',         cost: 1100, icon: '❄' }
   ];
 
   var skinTexCache = {};
@@ -3162,6 +3616,34 @@ function initGame() {
         }
         shopGrid.appendChild(div);
       });
+    } else if (currentTab === 'mods') {
+      MODS_DATA.forEach(function(md) {
+        var owned = game.ownedMods.indexOf(md.key) >= 0;
+        var canAfford = game.totalCoins >= md.cost;
+        var div = document.createElement('div');
+        div.className = 'upgrade' + (owned ? ' owned' : '') + (!owned && !canAfford ? ' locked' : '');
+        div.innerHTML =
+          '<div class="icon">' + md.icon + '</div>' +
+          '<div class="info">' +
+            '<div class="name">' + md.name + '</div>' +
+            '<div class="desc">' + md.desc + '</div>' +
+            '<div class="level">' + (owned ? 'ВКЛЮЧЕН' : 'MODIFIER') + '</div>' +
+          '</div>' +
+          '<div class="cost">' + (owned ? '✓ ON' : '🪙 ' + md.cost) + '</div>';
+        if (!owned && canAfford) {
+          div.addEventListener('click', function(e) {
+            e.stopPropagation();
+            if (game.totalCoins >= md.cost) {
+              game.totalCoins -= md.cost;
+              game.ownedMods.push(md.key);
+              game.mods[md.key] = true;
+              AudioEngine.pickup();
+              saveProgress(); renderShop();
+            }
+          });
+        }
+        shopGrid.appendChild(div);
+      });
     }
   }
 
@@ -3374,6 +3856,11 @@ function initGame() {
 
   // ===== СТАРТ =====
   function startGame() {
+    miniBosses.forEach(function(mb) {
+      scene.remove(mb.mesh); disposeObject(mb.mesh);
+      scene.remove(mb.bars.bg); scene.remove(mb.bars.fill);
+    });
+    miniBosses.length = 0;
     enemies.forEach(function(en) { scene.remove(en.mesh); disposeObject(en.mesh); });
     enemies.length = 0;
     enemyBullets.forEach(function(b) { scene.remove(b.mesh); });
@@ -3434,7 +3921,21 @@ function initGame() {
     deathEl.classList.add('hidden');
     shopEl.classList.add('hidden');
     hudEl.style.display = 'flex';
+    var modsRowEl = document.getElementById('modsRow');
+    if (game.ownedMods.length) {
+      modsRowEl.style.display = 'flex';
+      modsRowEl.innerHTML = game.ownedMods.map(function(k) {
+        var md = MODS_DATA.filter(function(x) { return x.key === k; })[0];
+        return md ? '<div class="modChip" title="' + md.name + '">' + md.icon + '</div>' : '';
+      }).join('');
+    } else {
+      modsRowEl.style.display = 'none';
+    }
+
     locPanel.style.display = 'block';
+    locPanel.style.opacity = '0.92';
+    clearTimeout(locPanelTimer);
+    locPanelTimer = setTimeout(function() { locPanel.style.opacity = '0'; }, 4500);
     hpBar.style.display = 'block';
     newMission();
     var mouseMode = useMouseAim();
@@ -3467,6 +3968,8 @@ function initGame() {
       renderMission();
     }
   }
+
+  var locPanelTimer = 0;
 
   function playerDied() {
     if (game.state !== 'playing') return;
@@ -3544,7 +4047,7 @@ function initGame() {
   var wheelSpin = 0;
   var fpsAccum = 0, fpsFrames = 0;
   var dustTimer = 0;
-  var slowWindows = 0, lowQuality = false;
+  var slowWindows = 0, lowQuality = false, fpsGoodWindows = 0;
 
   var bgClock = 0;
   function animate() {
@@ -3572,6 +4075,7 @@ function initGame() {
 
     bgClock += dt;
     if (backdrop.children.length) updateBackdrop(bgClock);
+    updateBirds(bgClock, dt);
 
     for (var bli = 0; bli < boomLights.length; bli++) {
       var bl = boomLights[bli];
@@ -3588,16 +4092,25 @@ function initGame() {
       if (fps < 42) {
         slowWindows++;
         if (renderer.getPixelRatio() > 1.01) {
-          renderer.setPixelRatio(Math.max(1, renderer.getPixelRatio() * 0.75));
-        } else if (slowWindows >= 2 && !lowQuality) {
+          renderer.setPixelRatio(Math.max(1, renderer.getPixelRatio() * 0.8));
+        } else if (slowWindows >= 3 && !lowQuality) {
           lowQuality = true;
           bloomEnabled = false;
-          if (skyMesh) { scene.remove(skyMesh); skyMesh = null; }
-          drones.forEach(function(d) { d.mesh.visible = false; });
-          crystals.forEach(function(c) { c.mesh.visible = false; });
         }
       } else {
         slowWindows = 0;
+        if (lowQuality) {
+          if (fps > 52) {
+            fpsGoodWindows++;
+            if (fpsGoodWindows >= 2) {
+              lowQuality = false;
+              bloomEnabled = true;
+              fpsGoodWindows = 0;
+            }
+          } else {
+            fpsGoodWindows = 0;
+          }
+        }
       }
       fpsAccum = 0; fpsFrames = 0;
     }
@@ -3839,6 +4352,8 @@ function initGame() {
           spawnExplosion(b.mesh.position.clone(), 0xffaa00, 0.8);
           showHitMarker();
           if (b.hitSet) b.hitSet.push(en);
+          if (b.frost) en.slow = 2.0;
+          if (b.blast) blastDamage(b.mesh.position.clone(), 2.6, (b.damage || 1) + game.upgrades.damage, en);
           if (en.hp <= 0) enemyKilled(en, eni);
           if ((b.pierce || 0) > 0) { b.pierce--; b.life += 0.35; hit = false; }
           else hit = true;
@@ -3989,9 +4504,11 @@ function initGame() {
         mvz += (ex / ed) * en2.strafeDir * 0.9;
       }
       var mvLen = Math.sqrt(mvx*mvx + mvz*mvz);
+      var spdMul = 1;
+      if (en2.slow > 0) { en2.slow -= dt; spdMul = 0.35; }
       if (mvLen > 0.001) {
-        en2.mesh.position.x += (mvx / mvLen) * en2.speed * dt;
-        en2.mesh.position.z += (mvz / mvLen) * en2.speed * dt;
+        en2.mesh.position.x += (mvx / mvLen) * en2.speed * spdMul * dt;
+        en2.mesh.position.z += (mvz / mvLen) * en2.speed * spdMul * dt;
         // корпус разворачивается по ходу движения
         var bodyTarget = Math.atan2(mvx, mvz);
         var bd2 = bodyTarget - en2.mesh.rotation.y;
@@ -4021,6 +4538,8 @@ function initGame() {
         }
       }
     }
+
+    updateMiniBosses(dt, animTime);
 
     // ===== БОСС =====
     if (boss) {
@@ -4100,6 +4619,8 @@ function initGame() {
       for (var wv = 0; wv < burst; wv++) spawnEnemy();
       AudioEngine.wave();
       showToast('🌊 WAVE ' + game.wave);
+      // каждая чётная волна — мини-босс
+      if (game.wave % 2 === 0) spawnMiniBoss();
     }
 
     // Спавн врагов
@@ -4254,8 +4775,8 @@ function initGame() {
 
     // ===== КАМЕРА =====
     camera.position.x += (tank.position.x - camera.position.x) * dt * 3;
-    camera.position.y += (20 - camera.position.y) * dt * 3;
-    camera.position.z += ((tank.position.z + 18) - camera.position.z) * dt * 3;
+    camera.position.y += (17.5 - camera.position.y) * dt * 3;
+    camera.position.z += ((tank.position.z + 21.5) - camera.position.z) * dt * 3;
     camera.lookAt(tank.position.x, 1, tank.position.z);
 
     game.distance += dt;
