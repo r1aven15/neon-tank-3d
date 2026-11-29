@@ -191,7 +191,7 @@
   #bombBtn:active { transform: scale(0.9); }
   #bombBtn.disabled { opacity: 0.3; box-shadow: none; }
 
-  #startScreen, #shop, #deathScreen {
+  #startScreen, #shop, #deathScreen, #pauseScreen {
     position: fixed; inset: 0;
     background: radial-gradient(circle at center, rgba(10,15,40,0.97), rgba(0,0,0,0.99));
     display: flex; flex-direction: column; align-items: center; justify-content: flex-start;
@@ -203,7 +203,7 @@
     touch-action: pan-y;
     text-align: center;
   }
-  #startScreen.hidden, #shop.hidden, #deathScreen.hidden { display: none; }
+  #startScreen.hidden, #shop.hidden, #deathScreen.hidden, #pauseScreen.hidden { display: none; }
   #startScreen { justify-content: center; }
 
   h1 {
@@ -427,6 +427,48 @@
   }
   #musicToggle.off { color: #666; border-color: #444; }
 
+  #pauseBtn {
+    position: fixed;
+    top: max(16px, env(safe-area-inset-top));
+    right: 132px;
+    width: 38px; height: 38px;
+    border-radius: 50%;
+    background: rgba(10,15,25,0.8);
+    border: 1px solid #0ff;
+    color: #0ff;
+    font-size: 15px; font-weight: 700;
+    display: none;
+    align-items: center; justify-content: center;
+    cursor: pointer; z-index: 210;
+    touch-action: manipulation;
+    padding: 0; line-height: 1;
+  }
+  #pauseBtn:active { transform: scale(0.92); }
+  #pauseBtn i {
+    display: block; width: 4px; height: 14px; margin: 0 2px;
+    background: #0ff; border-radius: 2px;
+    box-shadow: 0 0 6px #0ff;
+  }
+  #pauseBtn.show { display: flex; }
+
+  #weaponTag, #weapon2Tag { pointer-events: auto; touch-action: manipulation; }
+  #weapon2Tag { cursor: pointer; opacity: 0.55; display: none; }
+  #weaponTag.swappable { cursor: pointer; box-shadow: 0 0 12px rgba(255,204,0,0.55); }
+  #weaponTag.swappable::after { content: ' ⇄'; color: #fc0; }
+
+  .slotBtns { display: flex; gap: 4px; align-items: center; }
+  .slotBtn {
+    width: 26px; height: 26px; border-radius: 8px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 11px; font-weight: 800;
+    border: 1px solid rgba(0,255,255,0.55);
+    color: #0ff; background: rgba(0,20,30,0.7);
+  }
+  .slotBtn.on { background: linear-gradient(135deg,#0ff,#08f); color: #000; border-color: #0ff; }
+  .slotBtn.off { opacity: 0.55; }
+
+  #pauseScreen h2 { margin: 0 0 18px; }
+
   #hitMarker {
     position: fixed; left: 50%; top: 50%; width: 42px; height: 42px;
     margin: -21px 0 0 -21px; pointer-events: none; z-index: 12; opacity: 0;
@@ -565,12 +607,14 @@
 <div id="crosshair"></div>
 <div id="statusBar">
   <div class="tag" id="weaponTag">🔫 CANNON</div>
+  <div class="tag" id="weapon2Tag">—</div>
   <div class="tag gold" id="comboTag">COMBO ×1</div>
   <div class="tag blue" id="buffShield" style="display:none">🛡️ 0s</div>
   <div class="tag pink" id="buffRapid" style="display:none">🔥 0s</div>
 </div>
 
 <button id="musicToggle">♪ MUSIC ON</button>
+<button id="pauseBtn" aria-label="pause"><i></i><i></i></button>
 
 <div id="joystick" style="display:none">
   <div id="joystickKnob"></div>
@@ -624,6 +668,17 @@
   </div>
   <div id="shopGrid"></div>
   <button class="primary" id="continueBtn">CONTINUE →</button>
+</div>
+
+<div id="pauseScreen" class="hidden">
+  <h2>ПАУЗА</h2>
+  <div class="statRow">Score: <b id="pauseScore">0</b></div>
+  <div class="statRow">Kills: <b id="pauseKills">0</b></div>
+  <div class="statRow">Coins: <b id="pauseCoins">0</b></div>
+  <div class="statRow" style="font-size:12px;opacity:0.7;margin-top:10px">Монеты сохранятся в магазине</div>
+  <button class="primary" id="resumeBtn" style="margin-top:22px">ПРОДОЛЖИТЬ →</button>
+  <button class="primary" id="pauseShopBtn" style="margin-top:14px">🛒 МАГАЗИН</button>
+  <button class="primary" id="pauseMenuBtn" style="margin-top:14px">В ГЛАВНОЕ МЕНЮ</button>
 </div>
 
 <div id="deathScreen" class="hidden">
@@ -1265,7 +1320,7 @@ function segDist(px, pz, ax, az, bx, bz) {
 var LOCATIONS = {
   green: {
     name: '🌿 GREEN VALLEY',
-    bg: 0x0a1020, fog: 0x0a1020, fogDensity: 0.018,
+    bg: 0x0a1020, fog: 0x0a1020, fogDensity: 0.013,
     groundColor: 0x1a2a1a, groundGlow: 0.5,
     gridColor: 0x00ff88, gridColor2: 0x004422,
     treeLeafColor: 0x1a5a2a,
@@ -1276,7 +1331,7 @@ var LOCATIONS = {
   },
   desert: {
     name: '🏜️ DESERT',
-    bg: 0x3a2410, fog: 0x5a3a18, fogDensity: 0.022,
+    bg: 0x3a2410, fog: 0x5a3a18, fogDensity: 0.015,
     groundColor: 0x8a6a3a, groundGlow: 0.42,
     gridColor: 0xffaa44, gridColor2: 0x664422,
     treeLeafColor: 0x4a6a2a,
@@ -1287,8 +1342,8 @@ var LOCATIONS = {
   },
   snow: {
     name: '❄️ SNOW',
-    bg: 0x0a1830, fog: 0xaaccee, fogDensity: 0.025,
-    groundColor: 0xddeeff, groundGlow: 0.28,
+    bg: 0x081326, fog: 0x8fb2d4, fogDensity: 0.011,
+    groundColor: 0xc2d8ec, groundGlow: 0.16,
     gridColor: 0x66ccff, gridColor2: 0x336699,
     treeLeafColor: 0x225a44,
     hazardType: 'ice', // скользкий лёд
@@ -1298,7 +1353,7 @@ var LOCATIONS = {
   },
   lava: {
     name: '🌋 LAVA CITY',
-    bg: 0x1a0505, fog: 0x441105, fogDensity: 0.026,
+    bg: 0x1a0505, fog: 0x441105, fogDensity: 0.018,
     groundColor: 0x2a1210, groundGlow: 0.62,
     gridColor: 0xff5522, gridColor2: 0x551100,
     treeLeafColor: 0x553322,
@@ -1832,7 +1887,7 @@ function initGame() {
       disposeObject(old);
     }
     drones.length = 0; crystals.length = 0; pylons.length = 0;
-    towers.length = 0; traffic.length = 0;
+    towers.length = 0; traffic.length = 0; themeProps.length = 0;
     var L = LOCATIONS[loc] || LOCATIONS.green;
     var accent = L.gridColor;
 
@@ -1869,35 +1924,8 @@ function initGame() {
       pylons.push({ mat: tipMat, base: accent, phase: pi * 0.7 });
     }
 
-    // Дальний город: силуэты башен с горящими окнами
-    var towerMat = new THREE.MeshStandardMaterial({ color: 0x0b1018, metalness: 0.6, roughness: 0.7 });
-    var winMat = new THREE.MeshBasicMaterial({ color: accent, transparent: true, opacity: 0.6, fog: false });
-    for (var ti = 0; ti < 26; ti++) {
-      var ta = (ti / 26) * Math.PI * 2 + 0.31;
-      var tr = 50 + (ti % 4) * 6;
-      var th = 9 + (ti % 6) * 3.6;
-      var tw = 4 + (ti % 3) * 2.4;
-      var tg = new THREE.Group();
-      var tower = new THREE.Mesh(new THREE.BoxGeometry(tw, th, tw), towerMat);
-      tower.position.y = th / 2;
-      tg.add(tower);
-      for (var wi = 0; wi < 4; wi++) {
-        var win = new THREE.Mesh(new THREE.BoxGeometry(tw * 1.02, 0.45, tw * 1.02), winMat);
-        win.position.y = th * (0.15 + wi * 0.22);
-        tg.add(win);
-      }
-      var blink = new THREE.Sprite(new THREE.SpriteMaterial({
-        map: glowTex, color: accent, blending: THREE.AdditiveBlending,
-        transparent: true, depthWrite: false, opacity: 0.8, fog: false
-      }));
-      blink.scale.setScalar(2.6);
-      blink.position.y = th + 0.6;
-      tg.add(blink);
-      enableGlow(blink); enableGlow(win);
-      tg.position.set(Math.cos(ta) * tr, 0, Math.sin(ta) * tr);
-      backdrop.add(tg);
-      towers.push({ light: blink, phase: ti * 0.9 });
-    }
+    // Тематический фон: у каждой локации своя «жизнь» за ареной
+    buildThemeExtras(loc, accent);
 
     // Дроны — только за кольцом арены
     var droneMat = new THREE.MeshStandardMaterial({
@@ -1988,17 +2016,6 @@ function initGame() {
       });
     }
 
-    // Дальние светящиеся пятна в небе — медленно плывут
-    for (var gi = 0; gi < 4; gi++) {
-      var gm = new THREE.SpriteMaterial({
-        map: glowTex, color: accent, blending: THREE.AdditiveBlending,
-        transparent: true, depthWrite: false, opacity: 0.22
-      });
-      var gsp = new THREE.Sprite(gm);
-      gsp.scale.set(70 + gi * 18, 34 + gi * 8, 1);
-      gsp.position.set(Math.cos(gi * 1.7) * 90, 26 + gi * 6, Math.sin(gi * 1.7) * 90);
-      backdrop.add(gsp);
-    }
   }
 
   function updateBackdrop(t) {
@@ -2032,6 +2049,211 @@ function initGame() {
       var pulse = 0.55 + 0.45 * Math.sin(t * 1.6 + pl.phase);
       bgTmpColor.setHex(pl.base).multiplyScalar(pulse);
       pl.mat.color.copy(bgTmpColor);
+    }
+    updateThemeProps(t, 0.016);
+  }
+
+  // ===== ТЕМАТИЧЕСКИЙ ФОН (свой у каждой локации) =====
+  var themeProps = [];
+
+  function bgGlowSpr(color, size, opacity) {
+    var sp = new THREE.Sprite(new THREE.SpriteMaterial({
+      map: glowTex, color: color, blending: THREE.AdditiveBlending,
+      transparent: true, depthWrite: false, opacity: opacity == null ? 0.8 : opacity, fog: false
+    }));
+    sp.scale.setScalar(size);
+    return sp;
+  }
+
+  function addRiser(color, size, radius, lowY, highY, speed, opacity) {
+    var sp = bgGlowSpr(color, size, opacity);
+    var a = rand(0, Math.PI * 2);
+    sp.position.set(Math.cos(a) * radius, rand(lowY, highY), Math.sin(a) * radius);
+    backdrop.add(enableGlow(sp));
+    themeProps.push({
+      type: 'rise', mesh: sp, radius: radius,
+      lowY: lowY, highY: highY, speed: speed,
+      sway: rand(0.3, 1.2), phase: rand(0, 6.28)
+    });
+  }
+
+  function addDrifter(color, size, radius, y, speed, opacity) {
+    var sp = bgGlowSpr(color, size, opacity);
+    var a = rand(0, Math.PI * 2);
+    sp.position.set(Math.cos(a) * radius, y, Math.sin(a) * radius);
+    backdrop.add(enableGlow(sp));
+    themeProps.push({
+      type: 'drift', mesh: sp, radius: radius, y: y,
+      speed: speed, phase: a, bob: rand(0.4, 1.3)
+    });
+  }
+
+  function buildCitySkyline(accent) {
+    var towerMat = new THREE.MeshStandardMaterial({ color: 0x0b1018, metalness: 0.6, roughness: 0.7 });
+    var winMat = new THREE.MeshBasicMaterial({ color: accent, transparent: true, opacity: 0.6, fog: false });
+    for (var ti = 0; ti < 22; ti++) {
+      var ta = (ti / 22) * Math.PI * 2 + 0.31;
+      var tr = 50 + (ti % 4) * 6;
+      var th = 9 + (ti % 6) * 3.6;
+      var tw = 4 + (ti % 3) * 2.4;
+      var tg = new THREE.Group();
+      var tower = new THREE.Mesh(new THREE.BoxGeometry(tw, th, tw), towerMat);
+      tower.position.y = th / 2;
+      tg.add(tower);
+      for (var wi = 0; wi < 4; wi++) {
+        var win = new THREE.Mesh(new THREE.BoxGeometry(tw * 1.02, 0.45, tw * 1.02), winMat);
+        win.position.y = th * (0.15 + wi * 0.22);
+        tg.add(win);
+      }
+      var blink = bgGlowSpr(accent, 2.6, 0.8);
+      blink.position.y = th + 0.6;
+      tg.add(blink);
+      tg.position.set(Math.cos(ta) * tr, 0, Math.sin(ta) * tr);
+      backdrop.add(tg);
+      towers.push({ light: blink, phase: ti * 0.9 });
+    }
+    for (var fi = 0; fi < 14; fi++) addDrifter(0xaaff66, 0.55, 42 + (fi % 4) * 5, 1.2 + (fi % 3) * 1.6, 0.05 + (fi % 3) * 0.03, 0.55);
+  }
+
+  function buildDesert(accent) {
+    var rockMat = new THREE.MeshStandardMaterial({ color: 0x9a6535, roughness: 0.95, metalness: 0.05, flatShading: true });
+    var capMat = new THREE.MeshStandardMaterial({ color: 0x9c6733, roughness: 0.9, flatShading: true });
+    for (var i = 0; i < 12; i++) {
+      var a = (i / 12) * Math.PI * 2 + 0.2;
+      var r = 58 + (i % 4) * 7;
+      var h = 6 + (i % 5) * 2.6;
+      var w = 4 + (i % 3) * 2.4;
+      var m = new THREE.Mesh(new THREE.CylinderGeometry(w * 0.55, w * 0.85, h, 6, 1), rockMat);
+      m.position.set(Math.cos(a) * r, h / 2, Math.sin(a) * r);
+      m.rotation.y = i * 0.7;
+      backdrop.add(m);
+      var cap = new THREE.Mesh(new THREE.CylinderGeometry(w * 0.58, w * 0.56, 0.8, 6, 1), capMat);
+      cap.position.set(m.position.x, h + 0.3, m.position.z);
+      backdrop.add(cap);
+    }
+    var ruinMat = new THREE.MeshStandardMaterial({ color: 0x5a3a1e, roughness: 0.9, flatShading: true });
+    for (var j = 0; j < 8; j++) {
+      var ra = (j / 8) * Math.PI * 2 + 0.9;
+      var rr = 47 + (j % 3) * 4;
+      var rh = 4 + (j % 4) * 2.2;
+      var col = new THREE.Mesh(new THREE.BoxGeometry(1.6, rh, 1.6), ruinMat);
+      col.position.set(Math.cos(ra) * rr, rh / 2, Math.sin(ra) * rr);
+      col.rotation.z = (j % 3 - 1) * 0.08;
+      backdrop.add(col);
+      var vein = new THREE.Mesh(
+        new THREE.BoxGeometry(0.16, rh * 0.8, 0.16),
+        new THREE.MeshBasicMaterial({ color: accent, transparent: true, opacity: 0.85, fog: false })
+      );
+      vein.position.set(col.position.x, rh * 0.45, col.position.z + 0.85);
+      backdrop.add(vein);
+      enableGlow(vein);
+      pylons.push({ mat: vein.material, base: accent, phase: 0.8 });
+    }
+    for (var d = 0; d < 16; d++) addRiser(0xffcc77, 0.5, 44 + (d % 5) * 5, 0.6, 9, 0.7 + (d % 3) * 0.4, 0.4);
+  }
+
+  function buildSnow(accent) {
+    var mtnMat = new THREE.MeshStandardMaterial({ color: 0x0a1626, roughness: 0.85, metalness: 0.1, flatShading: true });
+    var snowCapMat = new THREE.MeshStandardMaterial({ color: 0x9fc6e8, roughness: 0.55, emissive: 0x5aa8ff, emissiveIntensity: 0.75, flatShading: true });
+    for (var i = 0; i < 9; i++) {
+      var a = (i / 9) * Math.PI * 2 + 0.4;
+      var r = 56 + (i % 4) * 7;
+      var h = 16 + (i % 5) * 5;
+      var w = 10 + (i % 3) * 5;
+      var mtn = new THREE.Mesh(new THREE.CylinderGeometry(0.6, w, h, 5, 1), mtnMat);
+      mtn.position.set(Math.cos(a) * r, h / 2, Math.sin(a) * r);
+      mtn.rotation.y = i * 0.9;
+      backdrop.add(mtn);
+      var cap = new THREE.Mesh(new THREE.CylinderGeometry(0.55, w * 0.34, h * 0.3, 5, 1), snowCapMat);
+      cap.position.set(mtn.position.x, h - h * 0.15, mtn.position.z);
+      cap.rotation.y = i * 0.9;
+      backdrop.add(cap);
+    }
+    // Полярное сияние — полосы в небе, медленно крутятся
+    for (var au = 0; au < 3; au++) {
+      var amat = new THREE.MeshBasicMaterial({
+        color: au === 0 ? 0x3affc0 : (au === 1 ? 0x6f8bff : 0x9dffd8),
+        transparent: true, opacity: 0.2, depthWrite: false,
+        blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: false
+      });
+      var band = new THREE.Mesh(new THREE.PlaneGeometry(150 + au * 20, 12 + au * 3), amat);
+      band.rotation.x = -Math.PI / 2.35;
+      band.position.y = 30 + au * 3.5;
+      backdrop.add(enableGlow(band));
+      themeProps.push({ type: 'aurora', mesh: band, speed: 0.05 + au * 0.02, phase: au * 2.1 });
+    }
+    // Снег за ареной
+    for (var s = 0; s < 26; s++) addRiser(0xffffff, 0.42, 42 + (s % 6) * 5, 2, 26, 1.1 + (s % 4) * 0.5, 0.55);
+  }
+
+  function buildLava(accent) {
+    var wallMat = new THREE.MeshStandardMaterial({ color: 0x1a0d0a, metalness: 0.5, roughness: 0.8, flatShading: true });
+    for (var i = 0; i < 10; i++) {
+      var a = (i / 10) * Math.PI * 2 + 0.25;
+      var r = 54 + (i % 4) * 6;
+      var h = 16 + (i % 5) * 5;
+      var chim = new THREE.Mesh(new THREE.CylinderGeometry(2.2, 3.6, h, 7, 1), wallMat);
+      chim.position.set(Math.cos(a) * r, h / 2, Math.sin(a) * r);
+      backdrop.add(chim);
+      var fire = bgGlowSpr(0xff7722, 8, 0.9);
+      fire.position.set(chim.position.x, h + 1.2, chim.position.z);
+      backdrop.add(enableGlow(fire));
+      themeProps.push({ type: 'flicker', mesh: fire, base: 8, phase: i * 1.3, amp: 1.6 });
+      var glowBand = new THREE.Mesh(
+        new THREE.BoxGeometry(4.6, 0.5, 4.6),
+        new THREE.MeshBasicMaterial({ color: 0xff3300, transparent: true, opacity: 0.8, fog: false })
+      );
+      glowBand.position.set(chim.position.x, h * 0.55, chim.position.z);
+      backdrop.add(enableGlow(glowBand));
+      pylons.push({ mat: glowBand.material, base: 0xff4411, phase: i * 0.9 });
+    }
+    // Лавовые лужи на земле за кольцом
+    for (var p = 0; p < 6; p++) {
+      var pa = (p / 6) * Math.PI * 2 + 1.1;
+      var pr = 46 + (p % 3) * 5;
+      var pool = new THREE.Mesh(
+        new THREE.CircleGeometry(3 + (p % 3) * 1.6, 9),
+        new THREE.MeshBasicMaterial({ color: 0xff4400, transparent: true, opacity: 0.55, fog: false, blending: THREE.AdditiveBlending, depthWrite: false })
+      );
+      pool.rotation.x = -Math.PI / 2;
+      pool.position.set(Math.cos(pa) * pr, 0.03, Math.sin(pa) * pr);
+      backdrop.add(enableGlow(pool));
+      themeProps.push({ type: 'flicker', mesh: pool, base: 1, phase: p * 1.7, amp: 0.35, mat: true });
+    }
+    for (var e = 0; e < 18; e++) addRiser(0xff7722, 0.5, 44 + (e % 5) * 5, 0.5, 16, 1.3 + (e % 3) * 0.6, 0.6);
+  }
+
+  function buildThemeExtras(loc, accent) {
+    if (loc === 'desert') buildDesert(accent);
+    else if (loc === 'snow') buildSnow(accent);
+    else if (loc === 'lava') buildLava(accent);
+    else buildCitySkyline(accent);
+  }
+
+  function updateThemeProps(t, dt) {
+    for (var i = 0; i < themeProps.length; i++) {
+      var pr = themeProps[i];
+      if (pr.type === 'rise') {
+        pr.mesh.position.y += pr.speed * dt;
+        pr.mesh.position.x += Math.sin(t * 0.7 + pr.phase) * pr.sway * dt;
+        if (pr.mesh.position.y > pr.highY) {
+          var a2 = rand(0, Math.PI * 2);
+          pr.mesh.position.set(Math.cos(a2) * pr.radius, pr.lowY, Math.sin(a2) * pr.radius);
+        }
+      } else if (pr.type === 'drift') {
+        var a3 = pr.phase + t * pr.speed;
+        pr.mesh.position.set(Math.cos(a3) * pr.radius, pr.y + Math.sin(t * pr.bob + pr.phase) * 1.1, Math.sin(a3) * pr.radius);
+      } else if (pr.type === 'flicker') {
+        var fl = 0.72 + 0.28 * Math.sin(t * 5.2 + pr.phase) * Math.sin(t * 2.1 + pr.phase * 1.7);
+        if (pr.mat) pr.mesh.material.opacity = 0.3 + 0.35 * fl;
+        else pr.mesh.scale.setScalar(pr.base * (0.85 + 0.3 * fl));
+      } else if (pr.type === 'aurora') {
+        var aa = pr.phase + t * pr.speed;
+        pr.mesh.position.x = Math.cos(aa) * 70;
+        pr.mesh.position.z = Math.sin(aa) * 70;
+        pr.mesh.rotation.z = Math.sin(t * 0.35 + pr.phase) * 0.25;
+        pr.mesh.material.opacity = 0.14 + 0.1 * Math.abs(Math.sin(t * 0.5 + pr.phase));
+      }
     }
   }
 
@@ -2240,6 +2462,22 @@ function initGame() {
         tube.castShadow = true;
         barrelGroup.add(tube);
       }
+    } else if (type === 'rail') {
+      var railMat = new THREE.MeshStandardMaterial({ color: 0x0b1c26, emissive: 0x33ffee, emissiveIntensity: 0.7, metalness: 0.95, roughness: 0.2 });
+      for (var rs = -1; rs <= 1; rs += 2) {
+        var rail = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.24, 2.6), railMat);
+        rail.position.set(rs * 0.19, 0.12, -1.45);
+        rail.castShadow = true;
+        barrelGroup.add(rail);
+      }
+      var railCoilMat = new THREE.MeshBasicMaterial({ color: 0x66ffee, fog: false });
+      for (var rc = 0; rc < 4; rc++) {
+        var rcoil = new THREE.Mesh(new THREE.TorusGeometry(0.24, 0.045, 5, 12), railCoilMat);
+        rcoil.rotation.y = Math.PI / 2;
+        rcoil.position.set(0, 0.12, -0.35 - rc * 0.52);
+        barrelGroup.add(rcoil);
+        enableGlow(rcoil);
+      }
     }
   }
   buildWeapon('cannon');
@@ -2444,6 +2682,57 @@ function initGame() {
       applyMods(nbl);
       spawnFlash(wpos);
       AudioEngine.fire();
+      return;
+    }
+
+    if (wType === 'rail') {
+      var rOrigin = muzzles[0].getWorldPosition(new THREE.Vector3());
+      var rDir = new THREE.Vector3(0, 0, -1).applyQuaternion(turret.getWorldQuaternion(new THREE.Quaternion()));
+      var railLen = 50;
+      var dmgR = 4 + game.upgrades.damage;
+
+      var beamMat = new THREE.MeshBasicMaterial({
+        color: 0x66ffff, transparent: true, opacity: 0.95,
+        blending: THREE.AdditiveBlending, depthWrite: false, fog: false
+      });
+      var beam = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, railLen, 6, 1, true), beamMat);
+      beam.position.copy(rOrigin).addScaledVector(rDir, railLen / 2);
+      beam.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), rDir);
+      scene.add(enableGlow(beam));
+      effects.push({ mesh: beam, type: 'beam', life: 0.18, maxLife: 0.18, mat: beamMat });
+
+      var rEndX = rOrigin.x + rDir.x * railLen;
+      var rEndZ = rOrigin.z + rDir.z * railLen;
+      var rHit = false;
+
+      for (var ri = enemies.length - 1; ri >= 0; ri--) {
+        var rn = enemies[ri];
+        if (segDist(rn.mesh.position.x, rn.mesh.position.z, rOrigin.x, rOrigin.z, rEndX, rEndZ) < 1.7) {
+          rn.hp -= dmgR;
+          if (game.mods.frost) rn.slow = 2.0;
+          if (game.mods.blast) blastDamage(rn.mesh.position.clone(), 2.6, dmgR, rn);
+          spawnExplosion(rn.mesh.position.clone().setY(1), 0x66ffff, 1.4);
+          rHit = true;
+          if (rn.hp <= 0) enemyKilled(rn, ri);
+        }
+      }
+      for (var rmi = miniBosses.length - 1; rmi >= 0; rmi--) {
+        var rmb = miniBosses[rmi];
+        if (segDist(rmb.mesh.position.x, rmb.mesh.position.z, rOrigin.x, rOrigin.z, rEndX, rEndZ) < 2.6) {
+          rmb.hp -= dmgR;
+          rHit = true;
+          if (rmb.hp <= 0) miniBossKilled(rmb, rmi);
+        }
+      }
+      if (boss && segDist(boss.mesh.position.x, boss.mesh.position.z, rOrigin.x, rOrigin.z, rEndX, rEndZ) < 4) {
+        boss.hp -= dmgR * 2;
+        bossFill.style.width = Math.max(0, boss.hp / boss.maxHp * 100) + '%';
+        rHit = true;
+      }
+      if (rHit) showHitMarker();
+      spawnFlash(rOrigin);
+      shakeTime = Math.max(shakeTime, 0.12);
+      AudioEngine.laser ? AudioEngine.laser() : AudioEngine.fire();
       return;
     }
 
@@ -2727,6 +3016,9 @@ function initGame() {
     var bars = makeMiniBar(kind === 'hunter' ? 3.1 : 5.2);
     miniBosses.push({
       mesh: group, kind: kind, base: base,
+      hitY: kind === 'warden' ? 3.1 : 1.2,
+      hitR: kind === 'warden' ? 2.5 : 2.1,
+      slow: 0,
       turret: turretG, muzzle: muzzleP, core: core,
       hp: hpMax, maxHp: hpMax,
       speed: base.speed * (1 + (lvl - 1) * 0.05),
@@ -2782,10 +3074,12 @@ function initGame() {
         mvx += (-dz / dd) * mb.strafeDir * 1.1;
         mvz += (dx / dd) * mb.strafeDir * 1.1;
       }
+      var mbSlowMul = 1;
+      if (mb.slow > 0) { mb.slow -= dt; mbSlowMul = 0.35; }
       var len = Math.sqrt(mvx * mvx + mvz * mvz);
       if (len > 0.001) {
-        mb.mesh.position.x += (mvx / len) * mb.speed * dt;
-        mb.mesh.position.z += (mvz / len) * mb.speed * dt;
+        mb.mesh.position.x += (mvx / len) * mb.speed * mbSlowMul * dt;
+        mb.mesh.position.z += (mvz / len) * mb.speed * mbSlowMul * dt;
       }
 
       if (mb.kind === 'hunter') {
@@ -3134,8 +3428,10 @@ function initGame() {
     spawnCooldown: 0, pickupCooldown: 0,
     velocity: { x: 0, z: 0 },
     aimAngle: 0,
-    weapon: 'cannon',      // cannon | double | rocket | shotgun
+    weapon: 'cannon',      // cannon | double | rocket | shotgun | laser | storm | rail
+    weapon2: null,         // второй слот (тап по тегу оружия или Q)
     armor: 'light',        // light | medium | heavy
+    missionsDone: 0,       // счётчик выполненных под-миссий (открывает секретное оружие)
     bossKilled: false,
     bossLevel: 0,
     nextBossAt: 60,
@@ -3170,6 +3466,8 @@ function initGame() {
       game.totalCoins = p.totalCoins || 0;
       if (p.upgrades) Object.assign(game.upgrades, p.upgrades);
       if (p.weapon) game.weapon = p.weapon;
+      if (p.weapon2) game.weapon2 = p.weapon2;
+      if (p.missionsDone) game.missionsDone = p.missionsDone;
       if (p.armor) game.armor = p.armor;
       if (p.ownedWeapons) game.ownedWeapons = p.ownedWeapons;
       if (p.ownedArmor) game.ownedArmor = p.ownedArmor;
@@ -3189,6 +3487,8 @@ function initGame() {
         totalCoins: game.totalCoins,
         upgrades: game.upgrades,
         weapon: game.weapon,
+        weapon2: game.weapon2,
+        missionsDone: game.missionsDone,
         armor: game.armor,
         ownedWeapons: game.ownedWeapons,
         ownedArmor: game.ownedArmor,
@@ -3249,6 +3549,7 @@ function initGame() {
     var m = game.mission;
     if (!m) return;
     missionPanel.classList.add('done');
+    game.missionsDone = (game.missionsDone || 0) + 1;
     game.totalCoins += m.reward;
     game.coins += Math.ceil(m.reward / 2);
     game.score += m.reward * 3;
@@ -3293,6 +3594,7 @@ function initGame() {
   var locPanel = document.getElementById('locPanel');
   var statusBar = document.getElementById('statusBar');
   var weaponTag = document.getElementById('weaponTag');
+  var weapon2Tag = document.getElementById('weapon2Tag');
   var comboTag = document.getElementById('comboTag');
   var buffShieldEl = document.getElementById('buffShield');
   var buffRapidEl = document.getElementById('buffRapid');
@@ -3315,7 +3617,8 @@ function initGame() {
     { key: 'rocket', icon: '🚀', name: 'ROCKETS', desc: 'Самонаводящиеся ракеты', cost: 250 },
     { key: 'shotgun', icon: '💥', name: 'SHOTGUN', desc: 'Веер из 3 пуль', cost: 150 },
     { key: 'laser', icon: '⚡', name: 'LASER', desc: 'Луч пробивает 3 цели', cost: 900 },
-    { key: 'storm', icon: '☄️', name: 'STORM', desc: 'Веер из 3 ракет', cost: 1500 }
+    { key: 'storm', icon: '☄️', name: 'STORM', desc: 'Веер из 3 ракет', cost: 1500 },
+    { key: 'rail', icon: '⌁', name: 'RAILGUN', desc: 'Луч насквозь, 4 урона всем в линии', cost: 2500, secret: 5 }
   ];
 
   var SKINS_DATA = [
@@ -3455,13 +3758,29 @@ function initGame() {
     return Math.floor(u.baseCost * Math.pow(u.costMul, game.upgrades[u.key]));
   }
 
-  function updateWeaponTag() {
+  function weaponLabel(key) {
     for (var i = 0; i < WEAPONS_DATA.length; i++) {
-      if (WEAPONS_DATA[i].key === game.weapon) {
-        weaponTag.textContent = WEAPONS_DATA[i].icon + ' ' + WEAPONS_DATA[i].name;
-        return;
-      }
+      if (WEAPONS_DATA[i].key === key) return WEAPONS_DATA[i].icon + ' ' + WEAPONS_DATA[i].name;
     }
+    return '';
+  }
+
+  function updateWeaponTag() {
+    weaponTag.textContent = weaponLabel(game.weapon);
+    var hasSecond = game.weapon2 && game.ownedWeapons.indexOf(game.weapon2) >= 0 && game.weapon2 !== game.weapon;
+    if (hasSecond) {
+      weapon2Tag.style.display = 'flex';
+      weapon2Tag.textContent = weaponLabel(game.weapon2);
+      weaponTag.classList.add('swappable');
+    } else {
+      weapon2Tag.style.display = 'none';
+      weaponTag.classList.remove('swappable');
+    }
+  }
+
+  function secretUnlocked(w) {
+    if (!w.secret) return true;
+    return (game.missionsDone || 0) >= w.secret;
   }
 
   var currentTab = 'upgrades';
@@ -3500,35 +3819,83 @@ function initGame() {
       // Секция: оружие
       WEAPONS_DATA.forEach(function(w) {
         var owned = game.ownedWeapons.indexOf(w.key) >= 0;
-        var equipped = game.weapon === w.key;
+        var inSlot1 = game.weapon === w.key;
+        var inSlot2 = game.weapon2 === w.key;
+        var unlocked = secretUnlocked(w);
         var canAfford = game.totalCoins >= w.cost;
         var div = document.createElement('div');
-        div.className = 'upgrade' + (equipped ? ' owned' : '') + (!owned && !canAfford ? ' locked' : '');
+
+        if (!unlocked) {
+          div.className = 'upgrade locked';
+          div.innerHTML =
+            '<div class="icon">🔒</div>' +
+            '<div class="info">' +
+              '<div class="name">??? СЕКРЕТ</div>' +
+              '<div class="desc">Выполни ' + w.secret + ' заданий (' + (game.missionsDone || 0) + '/' + w.secret + ')</div>' +
+              '<div class="level">ЗАКРЫТО</div>' +
+            '</div>' +
+            '<div class="cost">🔒</div>';
+          shopGrid.appendChild(div);
+          return;
+        }
+
+        div.className = 'upgrade' + (inSlot1 ? ' owned' : '') + (!owned && !canAfford ? ' locked' : '');
+        var costHtml = owned
+          ? '<div class="slotBtns">' +
+              '<span class="slotBtn' + (inSlot1 ? ' on' : ' off') + '" data-slot="1">1</span>' +
+              '<span class="slotBtn' + (inSlot2 ? ' on' : ' off') + '" data-slot="2">2</span>' +
+            '</div>'
+          : '🪙 ' + w.cost;
         div.innerHTML =
           '<div class="icon">' + w.icon + '</div>' +
           '<div class="info">' +
-            '<div class="name">' + w.name + (equipped ? ' ✓' : '') + '</div>' +
+            '<div class="name">' + w.name + (inSlot1 ? ' ✓' : (inSlot2 ? ' II' : '')) + '</div>' +
             '<div class="desc">' + w.desc + '</div>' +
-            '<div class="level">' + (owned ? (equipped ? 'ACTIVE' : 'НАЖМИ ЧТОБЫ ВЗЯТЬ') : 'WEAPON') + '</div>' +
+            '<div class="level">' + (owned ? (inSlot1 ? 'СЛОТ 1' : (inSlot2 ? 'СЛОТ 2' : 'НАЖМИ ЧТОБЫ ВЗЯТЬ')) : (w.secret ? 'СЕКРЕТНОЕ' : 'WEAPON')) + '</div>' +
           '</div>' +
-          '<div class="cost">' + (owned ? (equipped ? 'ACTIVE' : 'EQUIP') : '🪙 ' + w.cost) + '</div>';
+          '<div class="cost">' + costHtml + '</div>';
+
         if (owned) {
-          if (!equipped) {
-            div.addEventListener('click', function(e) {
+          div.addEventListener('click', function(e) {
+            e.stopPropagation();
+            if (game.weapon === w.key) return;
+            if (game.weapon2 === w.key) game.weapon2 = game.weapon;
+            game.weapon = w.key;
+            buildWeapon(game.weapon);
+            updateMuzzles(game.weapon);
+            updateWeaponTag();
+            saveProgress(); renderShop();
+          });
+          div.querySelectorAll('.slotBtn').forEach(function(btn) {
+            btn.addEventListener('click', function(e) {
               e.stopPropagation();
-              game.weapon = w.key;
-              buildWeapon(w.key);
-              updateMuzzles(w.key);
+              var slot = btn.getAttribute('data-slot');
+              if (slot === '1') {
+                if (game.weapon === w.key) return;
+                if (game.weapon2 === w.key) game.weapon2 = game.weapon;
+                game.weapon = w.key;
+              } else {
+                if (game.weapon === w.key) {
+                  if (!game.weapon2) return;
+                  game.weapon2 = game.weapon;
+                  game.weapon = w.key;
+                  return;
+                }
+                game.weapon2 = w.key;
+              }
+              buildWeapon(game.weapon);
+              updateMuzzles(game.weapon);
               updateWeaponTag();
               saveProgress(); renderShop();
             });
-          }
+          });
         } else if (canAfford) {
           div.addEventListener('click', function(e) {
             e.stopPropagation();
             if (game.totalCoins >= w.cost) {
               game.totalCoins -= w.cost;
               game.ownedWeapons.push(w.key);
+              if (!game.weapon2 && game.weapon !== w.key) game.weapon2 = game.weapon;
               game.weapon = w.key;
               buildWeapon(w.key);
               updateMuzzles(w.key);
@@ -3945,12 +4312,15 @@ function initGame() {
     fireBtn.style.display = 'flex';
     bombBtn.style.display = 'flex';
     statusBar.style.display = 'flex';
+    pauseBtnEl.classList.add('show');
+    swapCooldown = 0;
     comboTag.style.display = 'none';
     buffShieldEl.style.display = 'none';
     buffRapidEl.style.display = 'none';
     crosshairEl.style.display = useMouseAim() ? 'block' : 'none';
 
     // Применяем оружие/броню
+    if (game.weapon2 && game.ownedWeapons.indexOf(game.weapon2) < 0) game.weapon2 = null;
     buildWeapon(game.weapon);
     updateMuzzles(game.weapon);
     updateWeaponTag();
@@ -3959,6 +4329,88 @@ function initGame() {
 
     try { AudioEngine.start(); } catch(err) {}
     updateMusicBtn(true);
+  }
+
+  // ===== ПАУЗА =====
+  var pauseEl = document.getElementById('pauseScreen');
+  var pauseBtnEl = document.getElementById('pauseBtn');
+  var shopFromPause = false;
+  var swapCooldown = 0;
+
+  function bankCoins() {
+    if (game.coins > 0) {
+      game.totalCoins += game.coins;
+      game.coins = 0;
+      saveProgress();
+    }
+  }
+
+  function pauseGame() {
+    if (game.state !== 'playing') return;
+    game.state = 'paused';
+    bankCoins();
+    document.getElementById('pauseScore').textContent = Math.floor(game.score);
+    document.getElementById('pauseKills').textContent = game.kills;
+    document.getElementById('pauseCoins').textContent = Math.floor(game.totalCoins);
+    pauseEl.classList.remove('hidden');
+    pauseBtnEl.classList.remove('show');
+  }
+
+  function resumeGame() {
+    if (game.state !== 'paused' && game.state !== 'shop') return;
+    game.state = 'playing';
+    pauseEl.classList.add('hidden');
+    shopEl.classList.add('hidden');
+    pauseBtnEl.classList.add('show');
+    game.lastTime = 0;
+  }
+
+  function pauseToShop() {
+    bankCoins();
+    shopFromPause = true;
+    pauseEl.classList.add('hidden');
+    showShop();
+  }
+
+  function pauseToMenu() {
+    bankCoins();
+    game.state = 'menu';
+    pauseEl.classList.add('hidden');
+    hudEl.style.display = 'none';
+    hpBar.style.display = 'none';
+    missionPanel.style.display = 'none';
+    document.getElementById('modsRow').style.display = 'none';
+    bossBar.classList.remove('active');
+    joystick.style.display = 'none';
+    aimJoystick.style.display = 'none';
+    fireBtn.style.display = 'none';
+    bombBtn.style.display = 'none';
+    statusBar.style.display = 'none';
+    crosshairEl.style.display = 'none';
+    locPanel.style.display = 'none';
+    pauseBtnEl.classList.remove('show');
+    startEl.classList.remove('hidden');
+    try { AudioEngine.setIntensity(1); } catch(err) {}
+  }
+
+  function togglePause() {
+    if (game.state === 'playing') pauseGame();
+    else if (game.state === 'paused') resumeGame();
+  }
+
+  function swapWeapon() {
+    if (game.state !== 'playing') return;
+    if (swapCooldown > 0) return;
+    if (!game.weapon2 || game.ownedWeapons.indexOf(game.weapon2) < 0) return;
+    var tmp = game.weapon;
+    game.weapon = game.weapon2;
+    game.weapon2 = tmp;
+    buildWeapon(game.weapon);
+    updateMuzzles(game.weapon);
+    updateWeaponTag();
+    swapCooldown = 0.35;
+    game.fireCooldown = Math.max(game.fireCooldown, 0.12);
+    try { AudioEngine.pickup && AudioEngine.pickup(); } catch(err) {}
   }
 
   function missionBreak() {
@@ -3990,6 +4442,7 @@ function initGame() {
     recordTagEl.style.display = (isRecord && game.score > 0) ? 'block' : 'none';
 
     deathEl.classList.remove('hidden');
+    pauseBtnEl.classList.remove('show');
     joystick.style.display = 'none';
     aimJoystick.style.display = 'none';
     fireBtn.style.display = 'none';
@@ -4006,10 +4459,13 @@ function initGame() {
   }
 
   function showShop() {
+    if (game.state !== 'paused') shopFromPause = false;
     game.state = 'shop';
     renderShop();
     deathEl.classList.add('hidden');
+    pauseEl.classList.add('hidden');
     shopEl.classList.remove('hidden');
+    pauseBtnEl.classList.remove('show');
   }
 
   // Универсальный bindClick
@@ -4026,7 +4482,26 @@ function initGame() {
     el.addEventListener('click', h);
   }
   bindClick(document.getElementById('startBtn'), startGame);
-  bindClick(document.getElementById('continueBtn'), startGame);
+  bindClick(document.getElementById('continueBtn'), function() {
+    if (shopFromPause) {
+      shopFromPause = false;
+      resumeGame();
+    } else {
+      startGame();
+    }
+  });
+  bindClick(pauseBtnEl, function() {
+    if (game.state === 'playing') pauseGame();
+    else if (game.state === 'paused') resumeGame();
+  });
+  bindClick(document.getElementById('resumeBtn'), function() { resumeGame(); });
+  bindClick(weaponTag, function() { swapWeapon(); });
+  bindClick(weapon2Tag, function() { swapWeapon(); });
+  document.addEventListener('visibilitychange', function() {
+    if (document.hidden && game.state === 'playing') pauseGame();
+  });
+  bindClick(document.getElementById('pauseShopBtn'), function() { pauseToShop(); });
+  bindClick(document.getElementById('pauseMenuBtn'), function() { pauseToMenu(); });
   bindClick(document.getElementById('continueBtn2'), showShop);
 
   var musicBtn = document.getElementById('musicToggle');
@@ -4123,6 +4598,11 @@ function initGame() {
         var fp0 = 1 - ef.life / ef.maxLife;
         ef.mesh.scale.setScalar(ef.size * (0.7 + fp0 * 1.9));
         ef.mesh.material.opacity = Math.pow(1 - fp0, 1.6);
+      } else if (ef.type === 'beam') {
+        var bp = 1 - ef.life / ef.maxLife;
+        ef.mesh.material.opacity = 0.95 * (1 - bp);
+        ef.mesh.scale.x = 1 + bp * 1.4;
+        ef.mesh.scale.z = 1 + bp * 1.4;
       } else if (ef.type === 'expand') {
         var p = 1 - ef.life / ef.maxLife;
         ef.mesh.scale.setScalar(1 + p * ef.size);
@@ -4320,6 +4800,8 @@ function initGame() {
       missionProgress('survive', dt);
     }
 
+    if (swapCooldown > 0) swapCooldown -= dt;
+
     // ===== СТРЕЛЬБА =====
     game.fireCooldown -= dt;
     var baseFireDelay = 0.35 - game.upgrades.fireRate * 0.05;
@@ -4329,6 +4811,7 @@ function initGame() {
     if (game.weapon === 'storm') baseFireDelay = 1.05;
     if (game.weapon === 'shotgun') baseFireDelay = 0.55;
     if (game.weapon === 'double') baseFireDelay = 0.4;
+    if (game.weapon === 'rail') baseFireDelay = 0.7;
     if (fireBtnPressed && game.fireCooldown <= 0) {
       fireBullet();
       game.fireCooldown = baseFireDelay;
@@ -4362,11 +4845,31 @@ function initGame() {
       }
       if (hit) { scene.remove(b.mesh); bullets.splice(bi, 1); continue; }
 
+      // Мини-боссы
+      for (var mbi = 0; mbi < miniBosses.length; mbi++) {
+        var mbh = miniBosses[mbi];
+        var mdy = b.mesh.position.y - mbh.hitY;
+        if (segDist(mbh.mesh.position.x, mbh.mesh.position.z, prevX, prevZ, b.mesh.position.x, b.mesh.position.z) < mbh.hitR && Math.abs(mdy) < 2.1) {
+          if (b.hitSet && b.hitSet.indexOf(mbh) >= 0) continue;
+          mbh.hp -= (b.damage || 1) + game.upgrades.damage;
+          spawnExplosion(b.mesh.position.clone(), 0xff88aa, 0.9);
+          showHitMarker();
+          if (b.hitSet) b.hitSet.push(mbh);
+          if (b.frost) mbh.slow = 2.0;
+          if (b.blast) blastDamage(b.mesh.position.clone(), 2.6, (b.damage || 1) + game.upgrades.damage, null);
+          if (mbh.hp <= 0) miniBossKilled(mbh, mbi);
+          if ((b.pierce || 0) > 0) { b.pierce--; b.life += 0.35; hit = false; }
+          else hit = true;
+          break;
+        }
+      }
+      if (hit) { scene.remove(b.mesh); bullets.splice(bi, 1); continue; }
+
       // Босс
       if (boss) {
         var bdx = b.mesh.position.x - boss.mesh.position.x;
         var bdz = b.mesh.position.z - boss.mesh.position.z;
-        if (Math.abs(bdx) < 3 && Math.abs(bdz) < 3.5 && b.mesh.position.y < 5) {
+        if (Math.abs(bdx) < 3.8 && Math.abs(bdz) < 4.2 && b.mesh.position.y < 8) {
           boss.hp -= (b.damage || 1) + game.upgrades.damage;
           spawnExplosion(b.mesh.position.clone(), 0xffaa00, 0.8);
           showHitMarker();
@@ -4467,6 +4970,18 @@ function initGame() {
           rhit = true;
           if (ren.hp <= 0) enemyKilled(ren, reni);
           break;
+        }
+      }
+      if (!rhit) {
+        for (var rmi = 0; rmi < miniBosses.length; rmi++) {
+          var rmb = miniBosses[rmi];
+          if (r.mesh.position.distanceTo(rmb.mesh.position) < 3) {
+            rmb.hp -= r.damage * 2;
+            spawnExplosion(r.mesh.position.clone(), 0xff6688, 2.4);
+            rhit = true;
+            if (rmb.hp <= 0) miniBossKilled(rmb, rmi);
+            break;
+          }
         }
       }
       if (!rhit && boss && r.mesh.position.distanceTo(boss.mesh.position) < 4) {
@@ -4785,6 +5300,8 @@ function initGame() {
 
   window.addEventListener('keydown', function(e) {
     if (e.code === 'KeyB') bloomEnabled = !bloomEnabled;
+    if (e.code === 'KeyQ' || e.code === 'Tab') { e.preventDefault(); swapWeapon(); }
+    if (e.code === 'Escape' || e.code === 'KeyP') { e.preventDefault(); togglePause(); }
   });
 
   window.addEventListener('resize', function() {
