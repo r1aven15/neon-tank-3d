@@ -15,6 +15,14 @@
   }
   canvas { display: block; touch-action: none; }
 
+  #fxOverlay {
+    position: fixed; inset: 0; pointer-events: none; z-index: 4;
+    background:
+      radial-gradient(ellipse at 50% 55%, rgba(0,0,0,0) 42%, rgba(0,0,0,0.42) 82%, rgba(0,0,0,0.72) 100%),
+      repeating-linear-gradient(0deg, rgba(0,0,0,0.11) 0px, rgba(0,0,0,0.11) 1px, rgba(0,0,0,0) 2px, rgba(0,0,0,0) 3px);
+    opacity: 0.85;
+  }
+
   #hud {
     position: fixed; top: 0; left: 0; right: 0;
     padding: 12px 16px 0;
@@ -462,6 +470,7 @@
 </head>
 <body>
 
+<div id="fxOverlay"></div>
 <div id="loadingScreen"><div class="loader"></div><div>LOADING TANK...</div></div>
 <div id="errorMsg"><h2 style="color:#f44;margin-bottom:15px">⚠ Ошибка</h2><p id="errorText"></p></div>
 
@@ -562,244 +571,593 @@
 <script>
 // ========== ЗВУК ==========
 var AudioEngine = (function() {
-  var ctx = null, master = null, playing = false, timer = null, nextTime = 0, step = 0;
-  var BPM = 110, intensity = 1, stepDur = 60 / BPM / 4, schedInt = 25;
-  var bass = [[33,0,33,0, 45,0,33,0, 33,0,33,0, 45,0,33,0],
-              [31,0,31,0, 43,0,31,0, 31,0,31,0, 43,0,31,0],
-              [29,0,29,0, 41,0,29,0, 29,0,29,0, 41,0,29,0],
-              [36,0,36,0, 48,0,36,0, 36,0,36,0, 48,0,36,0]];
-  var lead = [[76,0,79,0, 81,0,79,0, 76,0,0,72, 0,76,0,0],
-              [74,0,77,0, 81,0,77,0, 74,0,0,69, 0,74,0,0],
-              [72,0,76,0, 79,0,76,0, 72,0,0,67, 0,72,0,0],
-              [79,0,83,0, 86,0,83,0, 79,0,0,74, 0,79,0,0]];
-  function m2f(m) { return 440 * Math.pow(2, (m-69)/12); }
+  var ctx = null;
+  var master, comp, musicBus, musicFilter, bassBus, sfxBus;
+  var reverb, revSend, delayNode, delayFb, delaySend;
+  var playing = false, timer = null, nextTime = 0, step = 0, bar = 0;
+  var BPM = 112, intensity = 1, bossMode = false, tension = false;
+  var stepDur = 60 / BPM / 4;
+  var TICK = 25, LOOKAHEAD = 0.15;
+  var noiseBuf = null;
+
+  // Am — F — C — G: аккорды, бас и арпеджио на 4 такта
+  var CHORDS = [[57, 60, 64], [53, 57, 60], [55, 60, 64], [55, 59, 62]];
+  var BASSES = [45, 41, 48, 43];
+  var ARP = [
+    [69, 72, 76, 72, 69, 72, 76, 79, 76, 72, 69, 72, 76, 72, 69, 64],
+    [65, 69, 72, 69, 65, 69, 72, 77, 72, 69, 65, 69, 72, 69, 65, 60],
+    [67, 72, 76, 72, 67, 72, 76, 79, 76, 72, 67, 72, 76, 72, 67, 64],
+    [67, 71, 74, 71, 67, 71, 74, 79, 74, 71, 67, 71, 74, 71, 67, 62]
+  ];
+  var LEAD = [
+    [76, 0, 0, 72, 0, 74, 0, 0, 72, 0, 0, 0, 69, 0, 72, 0],
+    [77, 0, 0, 72, 0, 77, 0, 0, 81, 0, 77, 0, 72, 0, 0, 0],
+    [76, 0, 79, 0, 0, 76, 0, 72, 0, 67, 0, 0, 72, 0, 74, 0],
+    [74, 0, 71, 0, 0, 67, 0, 71, 0, 74, 0, 76, 0, 79, 0, 0]
+  ];
+  var KICK_PAT = [[1,0,0,0, 0,0,1,0, 1,0,0,0, 0,0,0,0],
+                  [1,0,0,0, 0,0,1,0, 1,0,0,0, 0,0,1,0],
+                  [1,0,0,1, 0,0,1,0, 1,0,0,0, 0,1,0,0],
+                  [1,0,0,0, 0,0,1,0, 1,0,0,0, 0,0,1,0]];
+
+  function m2f(m) { return 440 * Math.pow(2, (m - 69) / 12); }
+
+  function makeIR(seconds, decay) {
+    var rate = ctx.sampleRate, len = Math.max(1, Math.floor(rate * seconds));
+    var buf = ctx.createBuffer(2, len, rate);
+    for (var ch = 0; ch < 2; ch++) {
+      var d = buf.getChannelData(ch);
+      for (var i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, decay);
+    }
+    return buf;
+  }
+
+  function makeNoise(seconds, shape) {
+    var rate = ctx.sampleRate, len = Math.max(1, Math.floor(rate * seconds));
+    var buf = ctx.createBuffer(1, len, rate), d = buf.getChannelData(0);
+    for (var i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, shape);
+    return buf;
+  }
+
   function init() {
     if (ctx) return;
     try {
       var AC = window.AudioContext || window.webkitAudioContext;
       if (!AC) return;
       ctx = new AC();
-      master = ctx.createGain(); master.gain.value = 0.5;
-      var comp = ctx.createDynamicsCompressor();
-      comp.threshold.value = -16; comp.ratio.value = 5;
+
+      comp = ctx.createDynamicsCompressor();
+      comp.threshold.value = -14; comp.knee.value = 8;
+      comp.ratio.value = 4; comp.attack.value = 0.004; comp.release.value = 0.22;
+      master = ctx.createGain(); master.gain.value = 0.62;
       master.connect(comp); comp.connect(ctx.destination);
-    } catch(e) {}
+
+      musicFilter = ctx.createBiquadFilter();
+      musicFilter.type = 'lowpass'; musicFilter.frequency.value = 14000; musicFilter.Q.value = 0.6;
+      musicBus = ctx.createGain(); musicBus.gain.value = 0.9;
+      musicBus.connect(musicFilter); musicFilter.connect(master);
+
+      bassBus = ctx.createGain(); bassBus.gain.value = 1.0;
+      bassBus.connect(musicBus);
+
+      sfxBus = ctx.createGain(); sfxBus.gain.value = 1.0;
+      sfxBus.connect(master);
+
+      reverb = ctx.createConvolver();
+      reverb.buffer = makeIR(2.0, 3.4);
+      var revGain = ctx.createGain(); revGain.gain.value = 0.5;
+      revSend = ctx.createGain(); revSend.gain.value = 0.25;
+      revSend.connect(reverb); reverb.connect(revGain); revGain.connect(master);
+
+      delayNode = ctx.createDelay(2.0);
+      delayNode.delayTime.value = (60 / BPM) * 0.75;
+      delayFb = ctx.createGain(); delayFb.gain.value = 0.34;
+      var delayFilter = ctx.createBiquadFilter();
+      delayFilter.type = 'lowpass'; delayFilter.frequency.value = 2600;
+      delaySend = ctx.createGain(); delaySend.gain.value = 0.3;
+      delaySend.connect(delayNode); delayNode.connect(delayFilter);
+      delayFilter.connect(delayFb); delayFb.connect(delayNode);
+      delayFilter.connect(master);
+
+      noiseBuf = makeNoise(1.0, 1.0);
+    } catch (e) {}
   }
-  function kick(t) {
+
+  function live() {
+    if (!ctx) init();
+    if (!ctx) return false;
+    if (ctx.state === 'suspended') ctx.resume().catch(function() {});
+    return true;
+  }
+
+  // ---------- барабаны ----------
+  function kick(t, vel) {
+    vel = vel || 1;
     var o = ctx.createOscillator(), g = ctx.createGain();
     o.type = 'sine';
-    o.frequency.setValueAtTime(140, t); o.frequency.exponentialRampToValueAtTime(40, t+0.18);
-    g.gain.setValueAtTime(1, t); g.gain.exponentialRampToValueAtTime(0.001, t+0.22);
-    o.connect(g); g.connect(master); o.start(t); o.stop(t+0.25);
-  }
-  function snare(t) {
-    var bs = Math.floor(ctx.sampleRate*0.15), buf = ctx.createBuffer(1, bs, ctx.sampleRate), dt = buf.getChannelData(0);
-    for (var i=0;i<bs;i++) dt[i] = (Math.random()*2-1) * Math.pow(1-i/bs, 2);
-    var n = ctx.createBufferSource(); n.buffer = buf;
-    var f = ctx.createBiquadFilter(); f.type='highpass'; f.frequency.value=1200;
-    var g = ctx.createGain(); g.gain.setValueAtTime(0.35, t); g.gain.exponentialRampToValueAtTime(0.001, t+0.15);
-    n.connect(f); f.connect(g); g.connect(master); n.start(t);
-  }
-  function hat(t) {
-    var bs = Math.floor(ctx.sampleRate*0.03), buf = ctx.createBuffer(1, bs, ctx.sampleRate), dt = buf.getChannelData(0);
-    for (var i=0;i<bs;i++) dt[i] = Math.random()*2-1;
-    var n = ctx.createBufferSource(); n.buffer = buf;
-    var f = ctx.createBiquadFilter(); f.type='highpass'; f.frequency.value=9000;
-    var g = ctx.createGain(); g.gain.setValueAtTime(0.06, t); g.gain.exponentialRampToValueAtTime(0.001, t+0.03);
-    n.connect(f); f.connect(g); g.connect(master); n.start(t);
-  }
-  function bassNote(t, midi) {
-    var o = ctx.createOscillator(), f = ctx.createBiquadFilter(), g = ctx.createGain();
-    o.type = 'sawtooth'; o.frequency.value = m2f(midi);
-    f.type = 'lowpass'; f.frequency.setValueAtTime(800, t); f.frequency.exponentialRampToValueAtTime(120, t+0.2); f.Q.value = 4;
-    g.gain.setValueAtTime(0.18, t); g.gain.exponentialRampToValueAtTime(0.001, t+0.22);
-    o.connect(f); f.connect(g); g.connect(master); o.start(t); o.stop(t+0.25);
-  }
-  function leadNote(t, midi) {
-    var o = ctx.createOscillator(), f = ctx.createBiquadFilter(), g = ctx.createGain();
-    o.type = 'triangle'; o.frequency.value = m2f(midi);
-    f.type = 'lowpass'; f.frequency.value = 3200;
+    o.frequency.setValueAtTime(145, t);
+    o.frequency.exponentialRampToValueAtTime(42, t + 0.14);
     g.gain.setValueAtTime(0.0001, t);
-    g.gain.linearRampToValueAtTime(0.09, t + 0.012);
-    g.gain.exponentialRampToValueAtTime(0.001, t + 0.18);
-    o.connect(f); f.connect(g); g.connect(master);
-    o.start(t); o.stop(t + 0.2);
+    g.gain.linearRampToValueAtTime(0.95 * vel, t + 0.005);
+    g.gain.exponentialRampToValueAtTime(0.001, t + 0.34);
+    o.connect(g); g.connect(musicBus); o.start(t); o.stop(t + 0.36);
+
+    var c = ctx.createBufferSource(); c.buffer = noiseBuf;
+    var cf = ctx.createBiquadFilter(); cf.type = 'highpass'; cf.frequency.value = 1800;
+    var cg = ctx.createGain();
+    cg.gain.setValueAtTime(0.12 * vel, t);
+    cg.gain.exponentialRampToValueAtTime(0.001, t + 0.02);
+    c.connect(cf); cf.connect(cg); cg.connect(musicBus); c.start(t); c.stop(t + 0.03);
+
+    // сайдчейн-пампинг баса
+    bassBus.gain.cancelScheduledValues(t);
+    bassBus.gain.setTargetAtTime(0.28, t, 0.012);
+    bassBus.gain.setTargetAtTime(1.0, t + 0.1, 0.09);
   }
-  function schedule(t, stepNum) {
-    var bar = Math.floor(stepNum/16)%4, s = stepNum%16;
-    if (s===0||s===6||s===8||s===14) kick(t);
-    if (s===4||s===12) snare(t);
-    if (s%2===0) hat(t);
-    var bm = bass[bar][s]; if (bm) bassNote(t, bm);
-    var lm = lead[bar][s];
-    if (lm && intensity > 1.05) leadNote(t, lm);
+
+  function snare(t, vel) {
+    vel = vel || 1;
+    var n = ctx.createBufferSource(); n.buffer = noiseBuf;
+    var f = ctx.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 1900; f.Q.value = 0.9;
+    var g = ctx.createGain();
+    g.gain.setValueAtTime(0.3 * vel, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + 0.17);
+    n.connect(f); f.connect(g); g.connect(musicBus);
+    g.connect(revSend); n.start(t); n.stop(t + 0.18);
+
+    var o = ctx.createOscillator(), og = ctx.createGain();
+    o.type = 'triangle';
+    o.frequency.setValueAtTime(190, t);
+    o.frequency.exponentialRampToValueAtTime(120, t + 0.1);
+    og.gain.setValueAtTime(0.22 * vel, t);
+    og.gain.exponentialRampToValueAtTime(0.001, t + 0.12);
+    o.connect(og); og.connect(musicBus); o.start(t); o.stop(t + 0.13);
   }
-  function tick() {
-    if (!ctx) return;
-    while (nextTime < ctx.currentTime + 0.12) {
-      schedule(nextTime, step); nextTime += stepDur; step++;
+
+  function clap(t) {
+    for (var k = 0; k < 3; k++) {
+      var tt = t + k * 0.011;
+      var n = ctx.createBufferSource(); n.buffer = noiseBuf;
+      var f = ctx.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 1200; f.Q.value = 1.4;
+      var g = ctx.createGain();
+      g.gain.setValueAtTime(0.16, tt);
+      g.gain.exponentialRampToValueAtTime(0.001, tt + 0.09);
+      n.connect(f); f.connect(g); g.connect(musicBus); g.connect(revSend);
+      n.start(tt); n.stop(tt + 0.1);
     }
   }
-  function start() {
-    init(); if (!ctx) return;
-    if (ctx.state === 'suspended') ctx.resume().catch(function(){});
-    if (playing) return;
-    playing = true; nextTime = ctx.currentTime + 0.1; step = 0;
-    timer = setInterval(tick, schedInt);
+
+  function hat(t, open, vel) {
+    vel = vel === undefined ? 1 : vel;
+    var n = ctx.createBufferSource(); n.buffer = noiseBuf;
+    var f = ctx.createBiquadFilter(); f.type = 'highpass'; f.frequency.value = 8200;
+    var g = ctx.createGain();
+    var dur = open ? 0.16 : 0.035;
+    g.gain.setValueAtTime(0.09 * vel, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+    n.connect(f); f.connect(g); g.connect(musicBus);
+    n.start(t); n.stop(t + dur + 0.02);
   }
-  function stop() { playing = false; if (timer) { clearInterval(timer); timer = null; } }
+
+  function tom(t, freq) {
+    var o = ctx.createOscillator(), g = ctx.createGain();
+    o.type = 'sine';
+    o.frequency.setValueAtTime(freq, t);
+    o.frequency.exponentialRampToValueAtTime(freq * 0.55, t + 0.18);
+    g.gain.setValueAtTime(0.32, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + 0.22);
+    o.connect(g); g.connect(musicBus); g.connect(revSend);
+    o.start(t); o.stop(t + 0.24);
+  }
+
+  // ---------- инструменты ----------
+  function bass(t, midi, dur, bright) {
+    var f0 = m2f(midi);
+    var o1 = ctx.createOscillator(), o2 = ctx.createOscillator();
+    o1.type = 'sawtooth'; o2.type = 'sine';
+    o1.frequency.value = f0; o2.frequency.value = f0 / 2;
+    var flt = ctx.createBiquadFilter();
+    flt.type = 'lowpass'; flt.Q.value = 7;
+    flt.frequency.setValueAtTime(150 + 900 * bright, t);
+    flt.frequency.exponentialRampToValueAtTime(120, t + dur * 0.9);
+    var g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.linearRampToValueAtTime(0.3, t + 0.008);
+    g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+    o1.connect(flt); o2.connect(flt); flt.connect(g); g.connect(bassBus);
+    o1.start(t); o2.start(t); o1.stop(t + dur + 0.02); o2.stop(t + dur + 0.02);
+    // суб-синус для тела
+    var sub = ctx.createOscillator(), sg = ctx.createGain();
+    sub.type = 'sine'; sub.frequency.value = f0;
+    sg.gain.setValueAtTime(0.0001, t);
+    sg.gain.linearRampToValueAtTime(0.18, t + 0.01);
+    sg.gain.exponentialRampToValueAtTime(0.001, t + dur);
+    sub.connect(sg); sg.connect(bassBus); sub.start(t); sub.stop(t + dur + 0.02);
+  }
+
+  function arpNote(t, midi, vel) {
+    var o = ctx.createOscillator(), o2 = ctx.createOscillator();
+    o.type = 'square'; o2.type = 'sawtooth';
+    o.frequency.value = m2f(midi); o2.frequency.value = m2f(midi) * 1.005;
+    var f = ctx.createBiquadFilter();
+    f.type = 'lowpass'; f.Q.value = 3;
+    f.frequency.setValueAtTime(3200, t);
+    f.frequency.exponentialRampToValueAtTime(900, t + 0.12);
+    var g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.linearRampToValueAtTime(0.055 * vel, t + 0.006);
+    g.gain.exponentialRampToValueAtTime(0.001, t + 0.14);
+    o.connect(f); o2.connect(f); f.connect(g); g.connect(musicBus); g.connect(delaySend);
+    o.start(t); o2.start(t); o.stop(t + 0.16); o2.stop(t + 0.16);
+  }
+
+  function leadNote(t, midi, dur) {
+    dur = dur || 0.24;
+    var f0 = m2f(midi);
+    var a = ctx.createOscillator(), b = ctx.createOscillator();
+    a.type = 'sawtooth'; b.type = 'sawtooth';
+    a.frequency.value = f0 * 0.997; b.frequency.value = f0 * 1.004;
+    var f = ctx.createBiquadFilter();
+    f.type = 'lowpass'; f.Q.value = 4;
+    f.frequency.setValueAtTime(4200, t);
+    f.frequency.exponentialRampToValueAtTime(1600, t + dur);
+    var g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.linearRampToValueAtTime(0.075, t + 0.02);
+    g.gain.setValueAtTime(0.075, t + dur * 0.6);
+    g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+    a.connect(f); b.connect(f); f.connect(g);
+    g.connect(musicBus); g.connect(delaySend); g.connect(revSend);
+    a.start(t); b.start(t); a.stop(t + dur + 0.05); b.stop(t + dur + 0.05);
+  }
+
+  function pad(t, notes, dur) {
+    var g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.linearRampToValueAtTime(0.05, t + 0.5);
+    g.gain.linearRampToValueAtTime(0.0001, t + dur);
+    g.connect(musicBus); g.connect(revSend);
+    notes.forEach(function(m) {
+      for (var k = 0; k < 2; k++) {
+        var o = ctx.createOscillator();
+        o.type = k === 0 ? 'triangle' : 'sawtooth';
+        o.frequency.value = m2f(m) * (k === 0 ? 1 : 1.003);
+        var f = ctx.createBiquadFilter();
+        f.type = 'lowpass'; f.frequency.value = 1800; f.Q.value = 0.7;
+        o.connect(f); f.connect(g);
+        o.start(t); o.stop(t + dur + 0.1);
+      }
+    });
+  }
+
+  function riser(t, dur) {
+    var n = ctx.createBufferSource(); n.buffer = noiseBuf; n.loop = true;
+    var f = ctx.createBiquadFilter();
+    f.type = 'bandpass'; f.Q.value = 6;
+    f.frequency.setValueAtTime(320, t);
+    f.frequency.exponentialRampToValueAtTime(6500, t + dur);
+    var g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.linearRampToValueAtTime(0.16, t + dur * 0.9);
+    g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+    n.connect(f); f.connect(g); g.connect(musicBus); g.connect(revSend);
+    n.start(t); n.stop(t + dur + 0.05);
+  }
+
+  function impact(t) {
+    var o = ctx.createOscillator(), g = ctx.createGain();
+    o.type = 'sine';
+    o.frequency.setValueAtTime(90, t);
+    o.frequency.exponentialRampToValueAtTime(28, t + 0.7);
+    g.gain.setValueAtTime(0.55, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + 0.9);
+    o.connect(g); g.connect(master); g.connect(revSend);
+    o.start(t); o.stop(t + 0.95);
+    var n = ctx.createBufferSource(); n.buffer = noiseBuf;
+    var f = ctx.createBiquadFilter(); f.type = 'lowpass';
+    f.frequency.setValueAtTime(1600, t);
+    f.frequency.exponentialRampToValueAtTime(120, t + 0.5);
+    var ng = ctx.createGain();
+    ng.gain.setValueAtTime(0.3, t);
+    ng.gain.exponentialRampToValueAtTime(0.001, t + 0.6);
+    n.connect(f); f.connect(ng); ng.connect(master); ng.connect(revSend);
+    n.start(t); n.stop(t + 0.62);
+  }
+
+  function schedule(t, stepNum) {
+    var b = Math.floor(stepNum / 16) % 4;
+    var s = stepNum % 16;
+    var loopStep = stepNum % 128;           // 8 тактов
+    var intro = loopStep < 32;              // первые 2 такта — вступление
+    var breakdown = loopStep >= 112;        // последние полтакта — сбивка
+    var drive = intensity >= 1.12;
+
+    if (!intro && !breakdown) {
+      if (KICK_PAT[b][s]) kick(t, bossMode ? 1 : 0.92);
+      if (s === 4 || s === 12) snare(t, 0.9);
+      if (s === 12 && bossMode) clap(t);
+    }
+    if (!breakdown) {
+      if (s % 2 === 0) hat(t, false, s % 4 === 0 ? 1 : 0.55);
+      if (s === 14 && !intro) hat(t, true, 0.8);
+    }
+    if (breakdown && s >= 12) tom(t, s === 12 ? 220 : (s === 13 ? 165 : 120));
+
+    // бас: восьмые с акцентами
+    if (!breakdown && (s % 2 === 0 || drive)) {
+      var bm = BASSES[b] + (s === 7 ? 12 : 0) + (s === 11 && drive ? 12 : 0);
+      bass(t, bm, stepDur * (drive ? 1.1 : 1.8), drive ? 0.9 : 0.55);
+    }
+
+    if (intro || loopStep % 64 < 32 || drive) {
+      if (s === 0) pad(t, CHORDS[b], stepDur * 16);
+    }
+
+    if ((!intro && s % 2 === 0) || drive) {
+      var am = ARP[b][s];
+      if (am) arpNote(t, am, s % 4 === 0 ? 1 : 0.6);
+    }
+
+    if (drive || bossMode) {
+      var lm = LEAD[b][s];
+      if (lm) leadNote(t, lm, stepDur * 2.2);
+    }
+
+    if (loopStep === 96) riser(t, stepDur * 15);
+  }
+
+  function tick() {
+    if (!ctx) return;
+    while (nextTime < ctx.currentTime + LOOKAHEAD) {
+      schedule(nextTime, step);
+      nextTime += stepDur;
+      step++;
+    }
+  }
+
+  function start() {
+    if (!live()) return;
+    if (playing) return;
+    playing = true;
+    nextTime = ctx.currentTime + 0.12;
+    step = 0;
+    timer = setInterval(tick, TICK);
+  }
+
+  function stop() {
+    playing = false;
+    if (timer) { clearInterval(timer); timer = null; }
+  }
+
   function toggle() { playing ? stop() : start(); return playing; }
 
+  // ---------- SFX ----------
   function fire() {
-    if (!ctx) { init(); if (!ctx) return; }
-    if (ctx.state === 'suspended') ctx.resume().catch(function(){});
+    if (!live()) return;
     var t = ctx.currentTime;
     var o = ctx.createOscillator(), g = ctx.createGain(), f = ctx.createBiquadFilter();
     o.type = 'square';
     o.frequency.setValueAtTime(800, t);
     o.frequency.exponentialRampToValueAtTime(80, t + 0.08);
-    f.type = 'lowpass'; f.frequency.setValueAtTime(2000, t); f.frequency.exponentialRampToValueAtTime(200, t+0.1);
-    g.gain.setValueAtTime(0.3, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.1);
-    o.connect(f); f.connect(g); g.connect(master);
+    f.type = 'lowpass';
+    f.frequency.setValueAtTime(2200, t);
+    f.frequency.exponentialRampToValueAtTime(220, t + 0.1);
+    g.gain.setValueAtTime(0.26, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + 0.11);
+    o.connect(f); f.connect(g); g.connect(sfxBus); g.connect(revSend);
     o.start(t); o.stop(t + 0.12);
-    var bs = Math.floor(ctx.sampleRate*0.08), buf = ctx.createBuffer(1, bs, ctx.sampleRate), d = buf.getChannelData(0);
-    for (var i=0;i<bs;i++) d[i] = (Math.random()*2-1)*Math.pow(1-i/bs, 3);
-    var n = ctx.createBufferSource(); n.buffer = buf;
-    var nf = ctx.createBiquadFilter(); nf.type='bandpass'; nf.frequency.value=400; nf.Q.value=1;
-    var ng = ctx.createGain(); ng.gain.value = 0.3;
-    n.connect(nf); nf.connect(ng); ng.connect(master); n.start(t);
+
+    var n = ctx.createBufferSource(); n.buffer = noiseBuf;
+    var nf = ctx.createBiquadFilter(); nf.type = 'bandpass'; nf.frequency.value = 420; nf.Q.value = 1;
+    var ng = ctx.createGain();
+    ng.gain.setValueAtTime(0.22, t);
+    ng.gain.exponentialRampToValueAtTime(0.001, t + 0.07);
+    n.connect(nf); nf.connect(ng); ng.connect(sfxBus);
+    n.start(t); n.stop(t + 0.08);
   }
+
   function explosion() {
-    if (!ctx) { init(); if (!ctx) return; }
-    if (ctx.state === 'suspended') ctx.resume().catch(function(){});
+    if (!live()) return;
     var t = ctx.currentTime;
-    var bs = Math.floor(ctx.sampleRate*0.5), buf = ctx.createBuffer(1, bs, ctx.sampleRate), d = buf.getChannelData(0);
-    for (var i=0;i<bs;i++) d[i] = (Math.random()*2-1)*Math.pow(1-i/bs, 2);
-    var n = ctx.createBufferSource(); n.buffer = buf;
-    var f = ctx.createBiquadFilter(); f.type='lowpass'; f.frequency.setValueAtTime(1200, t); f.frequency.exponentialRampToValueAtTime(100, t+0.5);
-    var g = ctx.createGain(); g.gain.setValueAtTime(0.6, t); g.gain.exponentialRampToValueAtTime(0.001, t+0.55);
-    n.connect(f); f.connect(g); g.connect(master); n.start(t);
+    var n = ctx.createBufferSource(); n.buffer = noiseBuf;
+    var f = ctx.createBiquadFilter(); f.type = 'lowpass';
+    f.frequency.setValueAtTime(1200, t);
+    f.frequency.exponentialRampToValueAtTime(100, t + 0.5);
+    var g = ctx.createGain();
+    g.gain.setValueAtTime(0.55, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + 0.6);
+    n.connect(f); f.connect(g); g.connect(sfxBus); g.connect(revSend);
+    n.start(t); n.stop(t + 0.62);
+
     var o = ctx.createOscillator(), og = ctx.createGain();
-    o.type = 'sine'; o.frequency.setValueAtTime(80, t); o.frequency.exponentialRampToValueAtTime(30, t+0.4);
-    og.gain.setValueAtTime(0.4, t); og.gain.exponentialRampToValueAtTime(0.001, t+0.5);
-    o.connect(og); og.connect(master); o.start(t); o.stop(t+0.5);
+    o.type = 'sine';
+    o.frequency.setValueAtTime(80, t);
+    o.frequency.exponentialRampToValueAtTime(30, t + 0.4);
+    og.gain.setValueAtTime(0.4, t);
+    og.gain.exponentialRampToValueAtTime(0.001, t + 0.5);
+    o.connect(og); og.connect(sfxBus); o.start(t); o.stop(t + 0.52);
   }
+
   function wood() {
-    if (!ctx) { init(); if (!ctx) return; }
-    if (ctx.state === 'suspended') ctx.resume().catch(function(){});
+    if (!live()) return;
     var t = ctx.currentTime;
-    var bs = Math.floor(ctx.sampleRate*0.3), buf = ctx.createBuffer(1, bs, ctx.sampleRate), d = buf.getChannelData(0);
-    for (var i=0;i<bs;i++) d[i] = (Math.random()*2-1)*Math.pow(1-i/bs, 1.5);
-    var n = ctx.createBufferSource(); n.buffer = buf;
-    var f = ctx.createBiquadFilter(); f.type='bandpass'; f.frequency.value=600; f.Q.value=3;
-    var g = ctx.createGain(); g.gain.setValueAtTime(0.4, t); g.gain.exponentialRampToValueAtTime(0.001, t+0.3);
-    n.connect(f); f.connect(g); g.connect(master); n.start(t);
+    var n = ctx.createBufferSource(); n.buffer = noiseBuf;
+    var f = ctx.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 600; f.Q.value = 3;
+    var g = ctx.createGain();
+    g.gain.setValueAtTime(0.36, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + 0.3);
+    n.connect(f); f.connect(g); g.connect(sfxBus); n.start(t); n.stop(t + 0.31);
+
     var o = ctx.createOscillator(), og = ctx.createGain();
-    o.type = 'triangle'; o.frequency.setValueAtTime(220, t); o.frequency.exponentialRampToValueAtTime(60, t+0.25);
-    og.gain.setValueAtTime(0.3, t); og.gain.exponentialRampToValueAtTime(0.001, t+0.25);
-    o.connect(og); og.connect(master); o.start(t); o.stop(t+0.28);
+    o.type = 'triangle';
+    o.frequency.setValueAtTime(220, t);
+    o.frequency.exponentialRampToValueAtTime(60, t + 0.25);
+    og.gain.setValueAtTime(0.28, t);
+    og.gain.exponentialRampToValueAtTime(0.001, t + 0.26);
+    o.connect(og); og.connect(sfxBus); o.start(t); o.stop(t + 0.28);
   }
+
   function rocket() {
-    if (!ctx) { init(); if (!ctx) return; }
-    if (ctx.state === 'suspended') ctx.resume().catch(function(){});
+    if (!live()) return;
     var t = ctx.currentTime;
-    var o = ctx.createOscillator(), g = ctx.createGain();
+    var o = ctx.createOscillator(), g = ctx.createGain(), f = ctx.createBiquadFilter();
     o.type = 'sawtooth';
-    o.frequency.setValueAtTime(200, t); o.frequency.exponentialRampToValueAtTime(900, t+0.3);
-    g.gain.setValueAtTime(0.2, t); g.gain.exponentialRampToValueAtTime(0.001, t+0.35);
-    o.connect(g); g.connect(master); o.start(t); o.stop(t+0.35);
+    o.frequency.setValueAtTime(180, t);
+    o.frequency.exponentialRampToValueAtTime(950, t + 0.3);
+    f.type = 'lowpass'; f.frequency.setValueAtTime(3000, t);
+    g.gain.setValueAtTime(0.18, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + 0.36);
+    o.connect(f); f.connect(g); g.connect(sfxBus); g.connect(delaySend);
+    o.start(t); o.stop(t + 0.38);
+    var n = ctx.createBufferSource(); n.buffer = noiseBuf;
+    var nf = ctx.createBiquadFilter(); nf.type = 'highpass'; nf.frequency.value = 900;
+    var ng = ctx.createGain();
+    ng.gain.setValueAtTime(0.16, t);
+    ng.gain.exponentialRampToValueAtTime(0.001, t + 0.3);
+    n.connect(nf); nf.connect(ng); ng.connect(sfxBus); n.start(t); n.stop(t + 0.31);
   }
+
   function pickup() {
-    if (!ctx) { init(); if (!ctx) return; }
-    if (ctx.state === 'suspended') ctx.resume().catch(function(){});
+    if (!live()) return;
     var t = ctx.currentTime;
     [880, 1318, 1760].forEach(function(freq, i) {
       var o = ctx.createOscillator(), g = ctx.createGain();
       o.type = 'triangle'; o.frequency.value = freq;
-      g.gain.setValueAtTime(0, t + i * 0.05);
-      g.gain.linearRampToValueAtTime(0.15, t + i * 0.05 + 0.01);
-      g.gain.exponentialRampToValueAtTime(0.001, t + i * 0.05 + 0.15);
-      o.connect(g); g.connect(master);
-      o.start(t + i * 0.05); o.stop(t + i * 0.05 + 0.16);
+      var st = t + i * 0.05;
+      g.gain.setValueAtTime(0.0001, st);
+      g.gain.linearRampToValueAtTime(0.14, st + 0.01);
+      g.gain.exponentialRampToValueAtTime(0.001, st + 0.16);
+      o.connect(g); g.connect(sfxBus); g.connect(revSend);
+      o.start(st); o.stop(st + 0.17);
     });
   }
+
   function hurt() {
-    if (!ctx) { init(); if (!ctx) return; }
-    if (ctx.state === 'suspended') ctx.resume().catch(function(){});
+    if (!live()) return;
     var t = ctx.currentTime;
-    var o = ctx.createOscillator(), g = ctx.createGain();
-    o.type = 'sawtooth'; o.frequency.setValueAtTime(200, t); o.frequency.exponentialRampToValueAtTime(60, t+0.25);
-    g.gain.setValueAtTime(0.35, t); g.gain.exponentialRampToValueAtTime(0.001, t+0.3);
-    o.connect(g); g.connect(master); o.start(t); o.stop(t+0.3);
-  }
-  function enemyDeath() {
-    if (!ctx) { init(); if (!ctx) return; }
-    if (ctx.state === 'suspended') ctx.resume().catch(function(){});
-    var t = ctx.currentTime;
-    var o = ctx.createOscillator(), g = ctx.createGain();
-    o.type = 'square'; o.frequency.setValueAtTime(400, t); o.frequency.exponentialRampToValueAtTime(50, t+0.3);
-    g.gain.setValueAtTime(0.25, t); g.gain.exponentialRampToValueAtTime(0.001, t+0.35);
-    o.connect(g); g.connect(master); o.start(t); o.stop(t+0.35);
-  }
-  function bossRoar() {
-    if (!ctx) { init(); if (!ctx) return; }
-    if (ctx.state === 'suspended') ctx.resume().catch(function(){});
-    var t = ctx.currentTime;
-    var o = ctx.createOscillator(), g = ctx.createGain();
+    var o = ctx.createOscillator(), g = ctx.createGain(), f = ctx.createBiquadFilter();
     o.type = 'sawtooth';
-    o.frequency.setValueAtTime(80, t); o.frequency.linearRampToValueAtTime(60, t+0.8);
-    g.gain.setValueAtTime(0.5, t); g.gain.linearRampToValueAtTime(0.4, t+0.5); g.gain.exponentialRampToValueAtTime(0.001, t+1);
-    o.connect(g); g.connect(master); o.start(t); o.stop(t+1);
+    o.frequency.setValueAtTime(200, t);
+    o.frequency.exponentialRampToValueAtTime(60, t + 0.25);
+    f.type = 'lowpass'; f.frequency.setValueAtTime(1400, t);
+    g.gain.setValueAtTime(0.3, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + 0.3);
+    o.connect(f); f.connect(g); g.connect(sfxBus); o.start(t); o.stop(t + 0.31);
   }
 
-  function setIntensity(k) {
-    var ni = Math.max(1, Math.min(1.3, k));
-    if (Math.abs(ni - intensity) < 0.005) return;
-    intensity = ni;
-    stepDur = 60 / (BPM * intensity) / 4;
-  }
-  function wave() {
-    if (!ctx) { init(); if (!ctx) return; }
-    if (ctx.state === 'suspended') ctx.resume().catch(function(){});
+  function enemyDeath() {
+    if (!live()) return;
     var t = ctx.currentTime;
-    for (var i = 0; i < 3; i++) {
+    var o = ctx.createOscillator(), g = ctx.createGain();
+    o.type = 'square';
+    o.frequency.setValueAtTime(400, t);
+    o.frequency.exponentialRampToValueAtTime(50, t + 0.3);
+    g.gain.setValueAtTime(0.2, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + 0.34);
+    o.connect(g); g.connect(sfxBus); g.connect(revSend);
+    o.start(t); o.stop(t + 0.35);
+  }
+
+  function bossRoar() {
+    if (!live()) return;
+    var t = ctx.currentTime;
+    for (var k = 0; k < 2; k++) {
+      var o = ctx.createOscillator(), g = ctx.createGain(), f = ctx.createBiquadFilter();
+      o.type = 'sawtooth';
+      o.frequency.setValueAtTime(80 - k * 6, t);
+      o.frequency.linearRampToValueAtTime(58 - k * 4, t + 0.9);
+      f.type = 'lowpass'; f.frequency.setValueAtTime(1200, t);
+      f.frequency.exponentialRampToValueAtTime(400, t + 0.9);
+      f.Q.value = 3;
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.linearRampToValueAtTime(0.3, t + 0.08);
+      g.gain.linearRampToValueAtTime(0.22, t + 0.6);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 1.1);
+      o.connect(f); f.connect(g); g.connect(master); g.connect(revSend);
+      o.start(t); o.stop(t + 1.15);
+    }
+    var n = ctx.createBufferSource(); n.buffer = noiseBuf; n.loop = true;
+    var nf = ctx.createBiquadFilter(); nf.type = 'bandpass'; nf.frequency.value = 300; nf.Q.value = 1.2;
+    var ng = ctx.createGain();
+    ng.gain.setValueAtTime(0.12, t);
+    ng.gain.exponentialRampToValueAtTime(0.001, t + 0.9);
+    n.connect(nf); nf.connect(ng); ng.connect(master); n.start(t); n.stop(t + 0.92);
+    setBoss(true);
+  }
+
+  function wave() {
+    if (!live()) return;
+    var t = ctx.currentTime;
+    var notes = [69, 72, 76, 81];
+    notes.forEach(function(m, i) {
+      var st = t + i * 0.07;
       var o = ctx.createOscillator(), g = ctx.createGain();
       o.type = 'sawtooth';
-      o.frequency.setValueAtTime(220 + i * 110, t + i * 0.08);
-      g.gain.setValueAtTime(0.0001, t + i * 0.08);
-      g.gain.linearRampToValueAtTime(0.12, t + i * 0.08 + 0.02);
-      g.gain.exponentialRampToValueAtTime(0.001, t + i * 0.08 + 0.26);
-      o.connect(g); g.connect(master);
-      o.start(t + i * 0.08); o.stop(t + i * 0.08 + 0.3);
-    }
+      o.frequency.setValueAtTime(m2f(m), st);
+      var f = ctx.createBiquadFilter();
+      f.type = 'lowpass'; f.frequency.setValueAtTime(3000, st);
+      f.frequency.exponentialRampToValueAtTime(1200, st + 0.25);
+      g.gain.setValueAtTime(0.0001, st);
+      g.gain.linearRampToValueAtTime(0.1, st + 0.015);
+      g.gain.exponentialRampToValueAtTime(0.001, st + 0.28);
+      o.connect(f); f.connect(g); g.connect(sfxBus); g.connect(delaySend);
+      o.start(st); o.stop(st + 0.3);
+    });
   }
+
   function combo(n) {
-    if (!ctx) { init(); if (!ctx) return; }
-    if (ctx.state === 'suspended') ctx.resume().catch(function(){});
-    var t = ctx.currentTime, f = 600 + Math.min(1200, n * 90);
+    if (!live()) return;
+    var t = ctx.currentTime, f = 620 + Math.min(1400, n * 90);
     var o = ctx.createOscillator(), g = ctx.createGain();
     o.type = 'square';
     o.frequency.setValueAtTime(f, t);
     o.frequency.exponentialRampToValueAtTime(f * 1.5, t + 0.07);
-    g.gain.setValueAtTime(0.09, t);
-    g.gain.exponentialRampToValueAtTime(0.001, t + 0.09);
-    o.connect(g); g.connect(master); o.start(t); o.stop(t + 0.1);
+    g.gain.setValueAtTime(0.07, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + 0.1);
+    o.connect(g); g.connect(sfxBus); g.connect(delaySend);
+    o.start(t); o.stop(t + 0.11);
   }
+
   function burn() {
-    if (!ctx) { init(); if (!ctx) return; }
-    if (ctx.state === 'suspended') ctx.resume().catch(function(){});
+    if (!live()) return;
     var t = ctx.currentTime;
-    var bs = Math.floor(ctx.sampleRate*0.18), buf = ctx.createBuffer(1, bs, ctx.sampleRate), d = buf.getChannelData(0);
-    for (var i=0;i<bs;i++) d[i] = (Math.random()*2-1)*Math.pow(1-i/bs, 2);
-    var n = ctx.createBufferSource(); n.buffer = buf;
-    var f = ctx.createBiquadFilter(); f.type='bandpass'; f.frequency.value=900; f.Q.value=1.5;
-    var g = ctx.createGain(); g.gain.setValueAtTime(0.16, t); g.gain.exponentialRampToValueAtTime(0.001, t+0.18);
-    n.connect(f); f.connect(g); g.connect(master); n.start(t);
+    var n = ctx.createBufferSource(); n.buffer = noiseBuf;
+    var f = ctx.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 900; f.Q.value = 1.5;
+    var g = ctx.createGain();
+    g.gain.setValueAtTime(0.14, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + 0.18);
+    n.connect(f); f.connect(g); g.connect(sfxBus); n.start(t); n.stop(t + 0.19);
     var o = ctx.createOscillator(), og = ctx.createGain();
     o.type = 'sawtooth';
-    o.frequency.setValueAtTime(160, t); o.frequency.exponentialRampToValueAtTime(60, t+0.15);
-    og.gain.setValueAtTime(0.1, t); og.gain.exponentialRampToValueAtTime(0.001, t+0.18);
-    o.connect(og); og.connect(master); o.start(t); o.stop(t+0.2);
+    o.frequency.setValueAtTime(160, t);
+    o.frequency.exponentialRampToValueAtTime(60, t + 0.15);
+    og.gain.setValueAtTime(0.08, t);
+    og.gain.exponentialRampToValueAtTime(0.001, t + 0.18);
+    o.connect(og); og.connect(sfxBus); o.start(t); o.stop(t + 0.2);
+  }
+
+  // ---------- управление ----------
+  function setIntensity(k) {
+    var ni = Math.max(1, Math.min(1.3, k));
+    if (Math.abs(ni - intensity) < 0.01) return;
+    intensity = ni;
+    BPM = 112 + (ni - 1) * 70;
+    stepDur = 60 / BPM / 4;
+    if (delayNode) delayNode.delayTime.setTargetAtTime((60 / BPM) * 0.75, ctx.currentTime, 0.2);
+  }
+
+  function setBoss(on) {
+    if (bossMode === !!on) return;
+    bossMode = !!on;
+    if (ctx && musicFilter) musicFilter.frequency.setTargetAtTime(bossMode ? 18000 : 14000, ctx.currentTime, 0.4);
+  }
+
+  function setTension(on) {
+    if (tension === !!on) return;
+    tension = !!on;
+    if (ctx && musicFilter) {
+      musicFilter.frequency.setTargetAtTime(tension ? 2200 : (bossMode ? 18000 : 14000), ctx.currentTime, 0.6);
+    }
   }
 
   return {
@@ -807,7 +1165,8 @@ var AudioEngine = (function() {
     isOn: function() { return playing; },
     fire: fire, explosion: explosion, wood: wood, pickup: pickup,
     hurt: hurt, enemyDeath: enemyDeath, rocket: rocket, bossRoar: bossRoar,
-    setIntensity: setIntensity, wave: wave, combo: combo, burn: burn
+    setIntensity: setIntensity, setBoss: setBoss, setTension: setTension,
+    wave: wave, combo: combo, burn: burn, impact: impact
   };
 })();
 
@@ -831,7 +1190,7 @@ var LOCATIONS = {
   green: {
     name: '🌿 GREEN VALLEY',
     bg: 0x0a1020, fog: 0x0a1020, fogDensity: 0.018,
-    groundColor: 0x1a2a1a,
+    groundColor: 0x1a2a1a, groundGlow: 0.5,
     gridColor: 0x00ff88, gridColor2: 0x004422,
     treeLeafColor: 0x1a5a2a,
     hazardType: null, // нет особых зон
@@ -842,7 +1201,7 @@ var LOCATIONS = {
   desert: {
     name: '🏜️ DESERT',
     bg: 0x3a2410, fog: 0x5a3a18, fogDensity: 0.022,
-    groundColor: 0x8a6a3a,
+    groundColor: 0x8a6a3a, groundGlow: 0.42,
     gridColor: 0xffaa44, gridColor2: 0x664422,
     treeLeafColor: 0x4a6a2a,
     hazardType: 'quicksand', // вязкий песок
@@ -853,7 +1212,7 @@ var LOCATIONS = {
   snow: {
     name: '❄️ SNOW',
     bg: 0x0a1830, fog: 0xaaccee, fogDensity: 0.025,
-    groundColor: 0xddeeff,
+    groundColor: 0xddeeff, groundGlow: 0.28,
     gridColor: 0x66ccff, gridColor2: 0x336699,
     treeLeafColor: 0x225a44,
     hazardType: 'ice', // скользкий лёд
@@ -864,7 +1223,7 @@ var LOCATIONS = {
   lava: {
     name: '🌋 LAVA CITY',
     bg: 0x1a0505, fog: 0x441105, fogDensity: 0.026,
-    groundColor: 0x2a1210,
+    groundColor: 0x2a1210, groundGlow: 0.62,
     gridColor: 0xff5522, gridColor2: 0x551100,
     treeLeafColor: 0x553322,
     hazardType: 'burn', // обжигающие зоны
@@ -901,12 +1260,164 @@ function initGame() {
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.55;
+  var basePixelRatio = Math.min(window.devicePixelRatio, 2);
   document.body.appendChild(renderer.domElement);
 
+  // ===== ТЕКСТУРА СВЕЧЕНИЯ (фейковый bloom: аддитивные спрайты) =====
+  var glowTex = (function() {
+    var c = document.createElement('canvas'); c.width = c.height = 128;
+    var g = c.getContext('2d');
+    var grd = g.createRadialGradient(64, 64, 0, 64, 64, 64);
+    grd.addColorStop(0, 'rgba(255,255,255,1)');
+    grd.addColorStop(0.25, 'rgba(255,255,255,0.55)');
+    grd.addColorStop(0.55, 'rgba(255,255,255,0.16)');
+    grd.addColorStop(1, 'rgba(255,255,255,0)');
+    g.fillStyle = grd; g.fillRect(0, 0, 128, 128);
+    return new THREE.CanvasTexture(c);
+  })();
+
+  function makeGlowSprite(color, size, opacity) {
+    var mat = new THREE.SpriteMaterial({
+      map: glowTex, color: color, blending: THREE.AdditiveBlending,
+      transparent: true, depthWrite: false, opacity: opacity === undefined ? 0.85 : opacity
+    });
+    var sp = new THREE.Sprite(mat);
+    sp.scale.setScalar(size === undefined ? 1 : size);
+    return sp;
+  }
+
+  // ===== НЕБО: синтвейв-градиент, солнце, звёзды =====
+  var SKY = {
+    green:  { top: 0x03060f, bot: 0x0d4152, sun: 0x66ffe0, sunY: 0.34, stars: 0.15 },
+    desert: { top: 0x2b0a2e, bot: 0xd2601e, sun: 0xffb347, sunY: 0.28, stars: 0.0 },
+    snow:   { top: 0x050a20, bot: 0x7fb2e6, sun: 0xdff0ff, sunY: 0.42, stars: 0.55 },
+    lava:   { top: 0x14020a, bot: 0x9a2400, sun: 0xff5522, sunY: 0.24, stars: 0.3 }
+  };
+  var skyMesh = null, skyUniforms = null;
+
+  function buildSky(loc) {
+    var S = SKY[loc] || SKY.green;
+    if (skyMesh) return;
+    skyUniforms = {
+      topColor: { value: new THREE.Color(S.top) },
+      botColor: { value: new THREE.Color(S.bot) },
+      sunColor: { value: new THREE.Color(S.sun) },
+      sunH: { value: S.sunY },
+      stars: { value: S.stars },
+      time: { value: 0 }
+    };
+    var mat = new THREE.ShaderMaterial({
+      uniforms: skyUniforms,
+      side: THREE.BackSide,
+      depthWrite: false,
+      fog: false,
+      vertexShader: [
+        'varying vec3 vDir;',
+        'void main() {',
+        '  vDir = normalize(position);',
+        '  gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);',
+        '}'
+      ].join('\n'),
+      fragmentShader: [
+        'uniform vec3 topColor; uniform vec3 botColor; uniform vec3 sunColor;',
+        'uniform float sunH; uniform float stars; uniform float time;',
+        'varying vec3 vDir;',
+        'float hash(vec3 p) { return fract(sin(dot(p, vec3(12.9898, 78.233, 45.164))) * 43758.5453); }',
+        'void main() {',
+        '  float h = clamp(vDir.y * 1.35 + 0.12, 0.0, 1.0);',
+        '  vec3 col = mix(botColor, topColor, pow(h, 0.9));',
+        '  if (stars > 0.01 && vDir.y > 0.02) {',
+        '    vec3 cell = floor(vDir * 420.0);',
+        '    float rnd = hash(cell);',
+        '    float twinkle = 0.55 + 0.45 * sin(time * 2.2 + rnd * 40.0);',
+        '    col += vec3(step(0.9982, rnd) * stars * twinkle * 1.6);',
+        '  }',
+        '  vec3 sd = normalize(vec3(0.18, sunH, -1.0));',
+        '  float ang = dot(normalize(vDir), sd);',
+        '  float disc = smoothstep(0.985, 0.996, ang);',
+        '  float band = step(0.42, fract((vDir.y + 0.28) * 90.0 - time * 0.35));',
+        '  float cut = smoothstep(0.02, -0.02, vDir.y - sunH * 0.55);',
+        '  vec3 sunCol = mix(sunColor, sunColor * 0.55, band * cut);',
+        '  float halo = pow(max(ang, 0.0), 22.0) * 0.5;',
+        '  col += sunColor * halo;',
+        '  col = mix(col, sunCol, disc);',
+        '  gl_FragColor = vec4(col, 1.0);',
+        '}'
+      ].join('\n')
+    });
+    skyMesh = new THREE.Mesh(new THREE.SphereGeometry(150, 32, 16), mat);
+    skyMesh.frustumCulled = false;
+    scene.add(skyMesh);
+  }
+
+  function tintSky(loc) {
+    var S = SKY[loc] || SKY.green;
+    if (!skyUniforms) return;
+    skyUniforms.topColor.value.setHex(S.top);
+    skyUniforms.botColor.value.setHex(S.bot);
+    skyUniforms.sunColor.value.setHex(S.sun);
+    skyUniforms.sunH.value = S.sunY;
+    skyUniforms.stars.value = S.stars;
+  }
+
+  // ===== ТЕКСТУРА ЗЕМЛИ: неоновая сетка с мягким свечением =====
+  function makeGroundTexture(L) {
+    var size = 512;
+    var lineCol = '#' + new THREE.Color(L.gridColor).getHexString();
+    var dimCol = '#' + new THREE.Color(L.gridColor2).getHexString();
+
+    var c = document.createElement('canvas'); c.width = c.height = size;
+    var g = c.getContext('2d');
+    g.fillStyle = '#' + new THREE.Color(L.groundColor).getHexString();
+    g.fillRect(0, 0, size, size);
+    for (var i = 0; i < 2600; i++) {
+      g.fillStyle = 'rgba(255,255,255,' + (Math.random() * 0.045).toFixed(3) + ')';
+      g.fillRect(Math.random() * size, Math.random() * size, 2, 2);
+    }
+    g.globalAlpha = 0.55; g.strokeStyle = dimCol; g.lineWidth = 2;
+    for (var k = 0; k <= size; k += 64) {
+      g.beginPath(); g.moveTo(k, 0); g.lineTo(k, size); g.stroke();
+      g.beginPath(); g.moveTo(0, k); g.lineTo(size, k); g.stroke();
+    }
+    g.globalAlpha = 0.85; g.strokeStyle = lineCol; g.lineWidth = 1.5;
+    g.shadowBlur = 14; g.shadowColor = lineCol;
+    for (var k2 = 0; k2 <= size; k2 += 256) {
+      g.beginPath(); g.moveTo(k2, 0); g.lineTo(k2, size); g.stroke();
+      g.beginPath(); g.moveTo(0, k2); g.lineTo(size, k2); g.stroke();
+    }
+
+    // отдельная карта свечения: чёрный фон, только линии
+    var e = document.createElement('canvas'); e.width = e.height = size;
+    var eg = e.getContext('2d');
+    eg.fillStyle = '#000'; eg.fillRect(0, 0, size, size);
+    eg.globalAlpha = 0.5; eg.strokeStyle = dimCol; eg.lineWidth = 2;
+    for (var m = 0; m <= size; m += 64) {
+      eg.beginPath(); eg.moveTo(m, 0); eg.lineTo(m, size); eg.stroke();
+      eg.beginPath(); eg.moveTo(0, m); eg.lineTo(size, m); eg.stroke();
+    }
+    eg.globalAlpha = 1; eg.strokeStyle = lineCol; eg.lineWidth = 2;
+    eg.shadowBlur = 20; eg.shadowColor = lineCol;
+    for (var m2 = 0; m2 <= size; m2 += 256) {
+      eg.beginPath(); eg.moveTo(m2, 0); eg.lineTo(m2, size); eg.stroke();
+      eg.beginPath(); eg.moveTo(0, m2); eg.lineTo(size, m2); eg.stroke();
+    }
+
+    function prep(cv) {
+      var t = new THREE.CanvasTexture(cv);
+      t.wrapS = t.wrapT = THREE.RepeatWrapping;
+      t.repeat.set(8, 8);
+      t.anisotropy = 2;
+      return t;
+    }
+    return { map: prep(c), glow: prep(e) };
+  }
+
   // Свет
-  var hemiLight = new THREE.HemisphereLight(0x6688aa, 0x221133, 0.65);
+  var hemiLight = new THREE.HemisphereLight(0x6688aa, 0x221133, 0.62);
   scene.add(hemiLight);
-  var dirLight = new THREE.DirectionalLight(0xffffff, 1.1);
+  var dirLight = new THREE.DirectionalLight(0xffffff, 1.05);
   dirLight.position.set(20, 30, 10);
   dirLight.castShadow = true;
   dirLight.shadow.mapSize.set(1024, 1024);
@@ -922,7 +1433,7 @@ function initGame() {
 
   // Земля — пересоздаётся при смене локации
   var groundSize = 80;
-  var groundGeo, ground, groundMat, gridHelper;
+  var groundGeo, ground, groundMat, gridHelper, groundTex = null;
   var groundGeoOrig = new THREE.PlaneGeometry(groundSize, groundSize, 40, 40);
   var gpos = groundGeoOrig.attributes.position;
   for (var gi = 0; gi < gpos.count; gi++) {
@@ -936,8 +1447,15 @@ function initGame() {
     if (gridHelper) { scene.remove(gridHelper); if (gridHelper.geometry) gridHelper.geometry.dispose(); if (gridHelper.material) gridHelper.material.dispose(); }
     var L = LOCATIONS[loc];
     groundGeo = groundGeoOrig.clone();
+    if (groundTex) { groundTex.map.dispose(); groundTex.glow.dispose(); }
+    groundTex = makeGroundTexture(L);
     groundMat = new THREE.MeshStandardMaterial({
-      color: L.groundColor, roughness: 0.9, metalness: 0.1
+      color: 0xffffff,
+      map: groundTex.map,
+      emissive: 0xffffff,
+      emissiveMap: groundTex.glow,
+      emissiveIntensity: L.groundGlow || 0.8,
+      roughness: 0.85, metalness: 0.15
     });
     ground = new THREE.Mesh(groundGeo, groundMat);
     ground.rotation.x = -Math.PI/2;
@@ -945,8 +1463,9 @@ function initGame() {
     scene.add(ground);
     gridHelper = new THREE.GridHelper(groundSize, 40, L.gridColor, L.gridColor2);
     gridHelper.position.y = 0.02;
-    gridHelper.material.opacity = 0.3;
+    gridHelper.material.opacity = 0.14;
     gridHelper.material.transparent = true;
+    gridHelper.material.depthWrite = false;
     scene.add(gridHelper);
   }
 
@@ -1068,6 +1587,8 @@ function initGame() {
     var L = LOCATIONS[loc];
     scene.background = new THREE.Color(L.bg);
     scene.fog = new THREE.FogExp2(L.fog, L.fogDensity);
+    buildSky(loc);
+    tintSky(loc);
     hemiLight.color.setHex(L.hemiSky);
     hemiLight.groundColor.setHex(L.hemiGround);
     dirLight.color.setHex(L.sunColor);
@@ -1227,6 +1748,17 @@ function initGame() {
   var rockets = [];
   var bulletGeo = new THREE.SphereGeometry(0.15, 8, 6); bulletGeo.__shared = true;
   var bulletMat = new THREE.MeshStandardMaterial({ color: 0xffcc00, emissive: 0xffaa00, emissiveIntensity: 3 }); bulletMat.__shared = true;
+  var bulletGlowMat = new THREE.SpriteMaterial({ map: glowTex, color: 0xffcc44, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, opacity: 0.85 });
+  bulletGlowMat.__shared = true;
+  var rocketGlowMat = new THREE.SpriteMaterial({ map: glowTex, color: 0xff5522, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, opacity: 0.9 });
+  rocketGlowMat.__shared = true;
+
+  function attachGlow(mesh, mat, size) {
+    var sp = new THREE.Sprite(mat);
+    sp.scale.setScalar(size);
+    mesh.add(sp);
+    return sp;
+  }
 
   function fireBullet() {
     var wType = game.weapon;
@@ -1237,6 +1769,7 @@ function initGame() {
         var worldPos = new THREE.Vector3();
         muzzles[0].getWorldPosition(worldPos);
         b.position.copy(worldPos);
+        attachGlow(b, bulletGlowMat, 1.5);
         var dir = new THREE.Vector3(0, 0, -1).applyQuaternion(turret.getWorldQuaternion(new THREE.Quaternion()));
         dir.applyAxisAngle(new THREE.Vector3(0,1,0), a * 0.15);
         scene.add(b);
@@ -1258,6 +1791,7 @@ function initGame() {
         r.position.copy(worldPos);
         var dir = new THREE.Vector3(0, 0, -1).applyQuaternion(turret.getWorldQuaternion(new THREE.Quaternion()));
         r.rotation.x = Math.PI/2;
+        attachGlow(r, rocketGlowMat, 2.0);
         scene.add(r);
         rockets.push({ mesh: r, dir: dir, speed: 40, life: 3, damage: 2, target: null });
         spawnFlash(worldPos);
@@ -1272,6 +1806,7 @@ function initGame() {
       var worldPos = new THREE.Vector3();
       mz.getWorldPosition(worldPos);
       b.position.copy(worldPos);
+      attachGlow(b, bulletGlowMat, 1.5);
       var dir = new THREE.Vector3(0, 0, -1).applyQuaternion(turret.getWorldQuaternion(new THREE.Quaternion()));
       scene.add(b);
       bullets.push({ mesh: b, dir: dir, speed: 60, life: 2, damage: damage });
@@ -1510,6 +2045,18 @@ function initGame() {
     scene.add(group);
     pickups.push({ mesh: group, type: type, baseY: 1.0, phase: rand(0, 6.28), life: 30 });
   }
+  var pickupGlowMats = {};
+  (function() {
+    var cols = { heal: 0x00ff44, coin: 0xffcc00, bomb: 0xff6600, shield: 0x00aaff, rapid: 0xff00ff };
+    for (var k in cols) {
+      pickupGlowMats[k] = new THREE.SpriteMaterial({
+        map: glowTex, color: cols[k], blending: THREE.AdditiveBlending,
+        transparent: true, depthWrite: false, opacity: 0.7
+      });
+      pickupGlowMats[k].__shared = true;
+    }
+  })();
+
   function spawnPickupAt(pos, type) {
     if (pickups.length >= 90) return;
     var colors = { heal: 0x00ff44, coin: 0xffcc00, bomb: 0xff6600, shield: 0x00aaff, rapid: 0xff00ff };
@@ -1523,6 +2070,12 @@ function initGame() {
       })
     );
     box.castShadow = true; group.add(box);
+    var glowMat = pickupGlowMats[type];
+    if (glowMat) {
+      var gsp = new THREE.Sprite(glowMat);
+      gsp.scale.setScalar(3.2);
+      group.add(gsp);
+    }
     var edges = new THREE.LineSegments(
       new THREE.EdgesGeometry(box.geometry),
       new THREE.LineBasicMaterial({ color: 0xffffff })
@@ -1541,32 +2094,80 @@ function initGame() {
   var flashGeo = new THREE.SphereGeometry(0.45, 8, 6); flashGeo.__shared = true;
   var MAX_EFFECTS = 240, MAX_DEBRIS = 160;
 
+  var boomLights = [];
+  function flashLight(pos, color, power) {
+    var slot = null;
+    for (var i = 0; i < boomLights.length; i++) {
+      if (boomLights[i].t <= 0) { slot = boomLights[i]; break; }
+    }
+    if (!slot) {
+      if (boomLights.length >= 3) return;
+      var pl = new THREE.PointLight(0xffffff, 0, 34, 2);
+      scene.add(pl);
+      slot = { light: pl, t: 0, power: 0 };
+      boomLights.push(slot);
+    }
+    slot.light.color.setHex(color);
+    slot.light.position.copy(pos);
+    slot.light.position.y += 1.2;
+    slot.t = 0.32; slot.power = power || 5;
+    slot.light.intensity = slot.power;
+  }
+
+  function spawnDust(x, z, strength) {
+    if (lowQuality || effects.length > MAX_EFFECTS - 30) return;
+    var mat = new THREE.SpriteMaterial({
+      map: glowTex, color: 0x6fa8c8, blending: THREE.AdditiveBlending,
+      transparent: true, depthWrite: false, opacity: 0.28
+    });
+    var sp = new THREE.Sprite(mat);
+    sp.position.set(x + rand(-0.4, 0.4), 0.35, z + rand(-0.4, 0.4));
+    sp.scale.setScalar(0.9 + strength * 0.5);
+    scene.add(sp);
+    effects.push({ mesh: sp, type: 'dust', life: 0.5, maxLife: 0.5, mat: mat, dir: new THREE.Vector3(rand(-0.3, 0.3), 0.5, rand(-0.3, 0.3)) });
+  }
+
   function spawnFlash(pos) {
     if (effects.length > MAX_EFFECTS - 20) return;
-    var mat = new THREE.MeshBasicMaterial({ color: 0xffdd66, transparent: true, opacity: 0.95 });
-    var m = new THREE.Mesh(flashGeo, mat);
-    m.position.copy(pos);
-    scene.add(m);
-    effects.push({ mesh: m, type: 'flash', life: 0.1, maxLife: 0.1, mat: mat });
+    var mat = new THREE.SpriteMaterial({
+      map: glowTex, color: 0xffdd88, blending: THREE.AdditiveBlending,
+      transparent: true, depthWrite: false, opacity: 0.95
+    });
+    var sp = new THREE.Sprite(mat);
+    sp.position.copy(pos);
+    sp.scale.setScalar(1.6);
+    scene.add(sp);
+    effects.push({ mesh: sp, type: 'flash', life: 0.11, maxLife: 0.11, mat: mat });
   }
 
   function spawnExplosion(pos, color, size) {
+    color = color || 0xffaa00;
+    size = size || 3;
     if (effects.length < MAX_EFFECTS) {
-      var mat = new THREE.MeshBasicMaterial({ color: color || 0xffaa00, transparent: true, opacity: 0.9 });
-      var s = new THREE.Mesh(explosionGeo, mat);
-      s.position.copy(pos);
-      scene.add(s);
-      effects.push({ mesh: s, type: 'expand', life: 0.5, maxLife: 0.5, size: size || 3, mat: mat });
+      var fmat = new THREE.SpriteMaterial({
+        map: glowTex, color: color, blending: THREE.AdditiveBlending,
+        transparent: true, depthWrite: false, opacity: 1
+      });
+      var fb = new THREE.Sprite(fmat);
+      fb.position.copy(pos);
+      fb.scale.setScalar(size * 1.2);
+      scene.add(fb);
+      effects.push({ mesh: fb, type: 'fireball', life: 0.55, maxLife: 0.55, size: size, mat: fmat });
     }
-    for (var i = 0; i < 8; i++) {
+    for (var i = 0; i < 9; i++) {
       if (effects.length >= MAX_EFFECTS) break;
-      var pmat = new THREE.MeshBasicMaterial({ color: color || 0xffaa00, transparent: true, opacity: 1 });
-      var p = new THREE.Mesh(particleGeo, pmat);
+      var pmat = new THREE.SpriteMaterial({
+        map: glowTex, color: i % 3 === 0 ? 0xffffff : color,
+        blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, opacity: 1
+      });
+      var p = new THREE.Sprite(pmat);
       p.position.copy(pos);
-      var dir = new THREE.Vector3(rand(-1, 1), rand(0, 1.5), rand(-1, 1)).normalize();
+      p.scale.setScalar(rand(0.5, 1.3));
+      var dir = new THREE.Vector3(rand(-1, 1), rand(0, 1.6), rand(-1, 1)).normalize();
       scene.add(p);
-      effects.push({ mesh: p, type: 'particle', dir: dir, speed: rand(3, 7), life: 0.6, maxLife: 0.6, mat: pmat });
+      effects.push({ mesh: p, type: 'particle', dir: dir, speed: rand(4, 9), life: rand(0.45, 0.8), maxLife: 0.8, mat: pmat });
     }
+    flashLight(pos, color, size * 1.8);
   }
   function spawnDebris(pos, color, count, baseSize) {
     for (var i = 0; i < count; i++) {
@@ -2199,6 +2800,9 @@ function initGame() {
   var animTime = 0;
   var shakeTime = 0;
   var wheelSpin = 0;
+  var fpsAccum = 0, fpsFrames = 0;
+  var dustTimer = 0;
+  var slowWindows = 0, lowQuality = false;
 
   function animate() {
     requestAnimationFrame(animate);
@@ -2218,11 +2822,46 @@ function initGame() {
       camera.position.y += (Math.random() - 0.5) * shakeAmt;
     }
 
+    if (skyMesh) {
+      skyMesh.position.copy(camera.position);
+      if (skyUniforms) skyUniforms.time.value += dt;
+    }
+
+    for (var bli = 0; bli < boomLights.length; bli++) {
+      var bl = boomLights[bli];
+      if (bl.t > 0) {
+        bl.t -= dt;
+        bl.light.intensity = bl.t > 0 ? bl.power * (bl.t / 0.32) : 0;
+        if (bl.t <= 0) bl.light.intensity = 0;
+      }
+    }
+
+    fpsAccum += dt; fpsFrames++;
+    if (fpsAccum > 2.5) {
+      var fps = fpsFrames / fpsAccum;
+      if (fps < 42) {
+        slowWindows++;
+        if (renderer.getPixelRatio() > 1.01) {
+          renderer.setPixelRatio(Math.max(1, renderer.getPixelRatio() * 0.75));
+        } else if (slowWindows >= 2 && !lowQuality) {
+          lowQuality = true;
+          if (skyMesh) { scene.remove(skyMesh); skyMesh = null; }
+        }
+      } else {
+        slowWindows = 0;
+      }
+      fpsAccum = 0; fpsFrames = 0;
+    }
+
     // Эффекты
     for (var ei = effects.length - 1; ei >= 0; ei--) {
       var ef = effects[ei];
       ef.life -= dt;
-      if (ef.type === 'expand') {
+      if (ef.type === 'fireball') {
+        var fp0 = 1 - ef.life / ef.maxLife;
+        ef.mesh.scale.setScalar(ef.size * (0.7 + fp0 * 1.9));
+        ef.mesh.material.opacity = Math.pow(1 - fp0, 1.6);
+      } else if (ef.type === 'expand') {
         var p = 1 - ef.life / ef.maxLife;
         ef.mesh.scale.setScalar(1 + p * ef.size);
         ef.mesh.material.opacity = 0.9 * (1 - p);
@@ -2234,6 +2873,11 @@ function initGame() {
         ef.dir.y -= 6 * dt;
         ef.mesh.material.opacity = ef.life / ef.maxLife;
         ef.mesh.material.transparent = true;
+      } else if (ef.type === 'dust') {
+        var dp = 1 - ef.life / ef.maxLife;
+        ef.mesh.position.addScaledVector(ef.dir, dt * 1.6);
+        ef.mesh.scale.setScalar((0.9 + dp * 1.6));
+        ef.mat.opacity = 0.28 * (1 - dp);
       } else if (ef.type === 'flash') {
         var fp = ef.life / ef.maxLife;
         ef.mesh.scale.setScalar(0.6 + (1 - fp) * 2.2);
@@ -2298,6 +2942,7 @@ function initGame() {
   }
 
   function updateGame(dt) {
+    AudioEngine.setTension(game.hp / game.maxHp < 0.32);
     // ===== ДВИЖЕНИЕ =====
     var inputX = joyX, inputZ = joyY;
     if (keys['KeyW'] || keys['ArrowUp']) inputZ = -1;
@@ -2363,6 +3008,14 @@ function initGame() {
       while (diff < -Math.PI) diff += Math.PI*2;
       tank.rotation.y += diff * Math.min(1, dt * 10);
       wheelSpin += moveMag * dt * 2;
+
+      dustTimer -= dt;
+      if (dustTimer <= 0) {
+        dustTimer = 0.11;
+        spawnDust(tank.position.x - Math.sin(tank.rotation.y) * 1.4,
+                  tank.position.z - Math.cos(tank.rotation.y) * 1.4,
+                  moveMag / 8);
+      }
     }
 
     // ===== ПРИЦЕЛ =====
@@ -2618,6 +3271,7 @@ function initGame() {
         game.score += Math.round(2000 * comboMultiplier());
         game.bossKilled = true;
         game.nextBossAt = game.distance + 70;
+        AudioEngine.setBoss(false);
         AudioEngine.wave();
         showToast('🏆 BOSS DEFEATED!');
       } else {
