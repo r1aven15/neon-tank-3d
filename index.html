@@ -796,6 +796,35 @@
     border: 1px solid #0fa; background: rgba(0,255,170,0.12); color: #0fa; cursor: pointer;
   }
   .setRow button.off { border-color: #555; color: #777; background: rgba(255,255,255,0.04); }
+
+  .promoBox { display: flex; gap: 8px; width: 100%; max-width: 340px; }
+  .promoBox input {
+    flex: 1; min-width: 0; padding: 10px 12px; border-radius: 10px;
+    background: rgba(0,0,0,0.45); border: 1px solid rgba(255,209,102,0.45);
+    color: #ffe9a8; font-family: inherit; font-size: 13px; font-weight: 700;
+    letter-spacing: 1.5px; text-transform: uppercase; outline: none;
+  }
+  .promoBox input::placeholder { color: #6a7a85; letter-spacing: 1px; }
+  .promoBox input:focus { border-color: #ffd166; box-shadow: 0 0 12px rgba(255,209,102,0.3); }
+  .promoBox button {
+    padding: 0 18px; border-radius: 10px; font-family: inherit; font-size: 13px; font-weight: 800;
+    border: 1px solid #ffd166; background: rgba(255,209,102,0.16); color: #ffe9a8; cursor: pointer;
+  }
+  .promoStatus { min-height: 16px; font-size: 12px; font-weight: 700; color: #7de2ff;
+    max-width: 340px; text-align: center; }
+  .promoStatus.ok { color: #4dffb0; }
+  .promoStatus.err { color: #ff7a8a; }
+
+  .mmAdmin {
+    margin: 2px 0 6px; padding: 5px 14px; border-radius: 20px;
+    background: rgba(255,209,102,0.16); border: 1px solid #ffd166; color: #ffe9a8;
+    font-size: 11px; font-weight: 800; letter-spacing: 1.2px;
+    animation: adminPulse 1.8s ease-in-out infinite;
+  }
+  @keyframes adminPulse {
+    0%, 100% { box-shadow: 0 0 8px rgba(255,209,102,0.25); }
+    50% { box-shadow: 0 0 22px rgba(255,209,102,0.65); }
+  }
   .setRow input[type=range] { width: 130px; accent-color: #00ffdd; }
   .ver { font-size: 10px; color: #456; letter-spacing: 1px; margin-top: 6px; }
 
@@ -896,6 +925,7 @@
 <div id="mainMenu">
   <h1>NEON TANK</h1>
   <div class="subtitle">3D SURVIVAL SHOOTER</div>
+  <div id="mmAdmin" class="mmAdmin hidden">👑 ADMIN MODE · БЕЗЛИМИТ</div>
   <div class="mmWallet">🪙 <b id="mmCoins">0</b> · 💎 <b id="mmDia">0</b></div>
   <div class="mmDaily" id="mmDaily">
     <div class="mmDailyIcon">🎁</div>
@@ -907,7 +937,10 @@
     <button class="mmBtn" id="mmShop">🛒 МАГАЗИН</button>
     <button class="mmBtn" id="mmCoopBtn">🤝 КООП</button>
   </div>
-  <button class="mmBtn" id="mmSettings">⚙ НАСТРОЙКИ</button>
+  <div class="mmRow">
+    <button class="mmBtn" id="mmSettings">⚙ НАСТРОЙКИ</button>
+    <button class="mmBtn" id="mmPromo">🔑 ПРОМОКОД</button>
+  </div>
   <div class="mmBest">ЛУЧШИЙ РЕЗУЛЬТАТ: <b id="mmBest">0</b></div>
 </div>
 
@@ -961,9 +994,15 @@
   <div class="setRow"><span>🔊 Громкость звуков</span><input type="range" id="setSfxVol" min="0" max="100" value="70"></div>
   <div class="setRow"><span>🌫 Тени</span><button id="setShadowBtn">ВКЛ</button></div>
   <div class="setRow"><span>🎬 Качество</span><button id="setQualityBtn">ВЫСОКОЕ</button></div>
+  <div class="setRow" style="border-color:rgba(255,209,102,0.45)"><span>🔑 Промокод</span><span id="promoBadge" style="font-size:11px;color:#8fa9b8">—</span></div>
+  <div class="promoBox">
+    <input id="promoInput" type="text" placeholder="ВВЕДИ КОД" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="32">
+    <button id="promoBtn">ОК</button>
+  </div>
+  <div id="promoStatus" class="promoStatus"></div>
   <button class="primary" id="setResetBtn" style="margin-top:8px;border-color:#ff5a78;color:#ffd6dd;background:rgba(255,60,90,0.18);box-shadow:none">СБРОСИТЬ ПРОГРЕСС</button>
   <button class="primary" id="setBackBtn" style="margin-top:6px">← НАЗАД</button>
-  <div class="ver">NEON TANK 3D · v4.0</div>
+  <div class="ver">NEON TANK 3D · v4.1</div>
 </div>
 
 <div id="adOverlay" class="hidden">
@@ -3248,6 +3287,9 @@ function initGame() {
   }
 
   function updateMenuWallet() {
+    var adm = document.getElementById('mmAdmin');
+    if (adm) adm.classList.toggle('hidden', !game.adminMode);
+    if (typeof updatePromoBadge === 'function') updatePromoBadge();
     var c = document.getElementById('mmCoins');
     var d = document.getElementById('mmDia');
     var b = document.getElementById('mmBest');
@@ -3263,6 +3305,81 @@ function initGame() {
     game.state = 'shop';
     renderShop();
     showScreen('shop');
+  }
+
+  // ===================== ПРОМОКОДЫ =====================
+  // Ключ можно писать как угодно: регистр, пробелы и дефисы при вводе игнорируются.
+  var PROMO_CODES = {
+    // 👑 админский код — безлимит на всё для тестов (вводится сколько угодно раз)
+    'NT3D-OVERLORD-7X9K': { type: 'admin', name: 'ADMIN UNLIMITED' },
+    // обычные коды — одноразовые на аккаунт
+    'NEON2026': { type: 'diamonds', value: 5, once: true, name: '+5 💎' },
+    'TANKSTAR': { type: 'coins', value: 2000, once: true, name: '+2000 🪙' },
+    'PRISMKEY': { type: 'skin', value: 'prism', once: true, name: 'скин PRISM' }
+  };
+
+  function normCode(v) { return String(v || '').toUpperCase().replace(/[^A-Z0-9]/g, ''); }
+
+  var PROMO_INDEX = {};
+  Object.keys(PROMO_CODES).forEach(function (k) { PROMO_INDEX[normCode(k)] = PROMO_CODES[k]; });
+
+  function applyAdminMode(silent) {
+    game.adminMode = true;
+    game.diamonds = 999999;
+    game.totalCoins = 999999;
+    SKINS_DATA.forEach(function (sk) { if (game.ownedSkins.indexOf(sk.key) < 0) game.ownedSkins.push(sk.key); });
+    WEAPON_SKINS.forEach(function (sk) { if (game.ownedWeaponSkins.indexOf(sk.key) < 0) game.ownedWeaponSkins.push(sk.key); });
+    WEAPONS_DATA.forEach(function (w) { if (game.ownedWeapons.indexOf(w.key) < 0) game.ownedWeapons.push(w.key); });
+    ARMOR_DATA.forEach(function (a) { if (game.ownedArmor.indexOf(a.key) < 0) game.ownedArmor.push(a.key); });
+    MODS_DATA.forEach(function (m) { if (game.ownedMods.indexOf(m.key) < 0) game.ownedMods.push(m.key); });
+    saveProgress();
+    if (typeof diaEl !== 'undefined' && diaEl) diaEl.textContent = game.diamonds;
+    if (typeof coinEl !== 'undefined' && coinEl) coinEl.textContent = game.coins;
+    updateMenuWallet();
+    if (!silent) showToast('👑 ADMIN MODE: всё открыто, деньги безлимит');
+  }
+
+  function setPromoStatus(text, cls) {
+    var st = document.getElementById('promoStatus');
+    if (!st) return;
+    st.textContent = text;
+    st.className = 'promoStatus' + (cls ? ' ' + cls : '');
+  }
+
+  function updatePromoBadge() {
+    var b = document.getElementById('promoBadge');
+    if (b) b.textContent = game.adminMode ? 'ADMIN' : (game.redeemedCodes.length + ' активировано');
+  }
+
+  function redeemPromo(raw) {
+    var code = normCode(raw);
+    if (!code) { setPromoStatus('Введи код', 'err'); return false; }
+    var def = PROMO_INDEX[code];
+    if (!def) { setPromoStatus('❌ Такого кода нет', 'err'); return false; }
+    if (def.once && game.redeemedCodes.indexOf(code) >= 0) {
+      setPromoStatus('Этот код уже использован', 'err');
+      return false;
+    }
+    if (def.type === 'admin') {
+      applyAdminMode(false);
+    } else if (def.type === 'diamonds') {
+      game.diamonds += def.value;
+      showToast('💎 +' + def.value + ' алмазов!');
+    } else if (def.type === 'coins') {
+      game.totalCoins += def.value;
+      showToast('🪙 +' + def.value + ' монет!');
+    } else if (def.type === 'skin') {
+      if (game.ownedSkins.indexOf(def.value) < 0) game.ownedSkins.push(def.value);
+      showToast('🎨 Скин открыт!');
+    }
+    if (def.once) game.redeemedCodes.push(code);
+    saveProgress();
+    updateMenuWallet();
+    if (game.state === 'shop') renderShop();
+    setPromoStatus('✅ ' + def.name, 'ok');
+    var inp = document.getElementById('promoInput');
+    if (inp) inp.value = '';
+    return true;
   }
 
   // ---------- настройки ----------
@@ -5582,7 +5699,8 @@ function initGame() {
     adSkins: {},
     weaponSkin: 'steel',
     ownedWeaponSkins: ['steel'],
-    dmgBoostTime: 0, rateBoostTime: 0, tempWeapon: null
+    dmgBoostTime: 0, rateBoostTime: 0, tempWeapon: null,
+    adminMode: false, redeemedCodes: []
   };
 
   try {
@@ -5616,6 +5734,8 @@ function initGame() {
       if (p.adSkins) game.adSkins = p.adSkins;
       if (p.weaponSkin) game.weaponSkin = p.weaponSkin;
       if (p.ownedWeaponSkins) game.ownedWeaponSkins = p.ownedWeaponSkins;
+      if (p.redeemedCodes) game.redeemedCodes = p.redeemedCodes;
+      if (p.adminMode) game.adminMode = true;
       if (game.ownedWeaponSkins.indexOf('steel') < 0) game.ownedWeaponSkins.push('steel');
       if (p.skin) game.skin = p.skin;
       if (game.ownedSkins.indexOf('classic') < 0) game.ownedSkins.push('classic');
@@ -5651,7 +5771,9 @@ function initGame() {
         pendingBoosts: game.pendingBoosts,
         adSkins: game.adSkins,
         weaponSkin: game.weaponSkin,
-        ownedWeaponSkins: game.ownedWeaponSkins
+        ownedWeaponSkins: game.ownedWeaponSkins,
+        adminMode: game.adminMode,
+        redeemedCodes: game.redeemedCodes
       }));
     } catch(e) {}
     if (typeof updateMenuWallet === 'function') updateMenuWallet();
@@ -7508,7 +7630,22 @@ function initGame() {
   bindClick(document.getElementById('startBack'), function () { showScreen('mainMenu'); });
   bindClick(document.getElementById('mmShop'), openShopFromMenu);
   bindClick(document.getElementById('mmSettings'), function () { syncSettingsUI(); showScreen('settingsScreen'); });
+  bindClick(document.getElementById('mmPromo'), function () {
+    syncSettingsUI(); showScreen('settingsScreen');
+    var inp = document.getElementById('promoInput');
+    if (inp) setTimeout(function () { inp.focus(); }, 120);
+  });
   bindClick(document.getElementById('setBackBtn'), function () { showScreen('mainMenu'); });
+  bindClick(document.getElementById('promoBtn'), function () {
+    var inp = document.getElementById('promoInput');
+    redeemPromo(inp ? inp.value : '');
+  });
+  (function () {
+    var inp = document.getElementById('promoInput');
+    if (inp) inp.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter') { e.preventDefault(); redeemPromo(inp.value); }
+    });
+  })();
   bindClick(document.getElementById('mmCoopBtn'), function () {
     var cp = document.getElementById('coopPanel');
     if (cp) { cp.classList.remove('hidden'); if (typeof netUI === 'function') netUI(); }
@@ -7565,6 +7702,7 @@ function initGame() {
   // ===== ИНИЦИАЛИЗАЦИЯ МЕНЮ =====
   adLoad();
   setLoad();
+  if (game.adminMode) applyAdminMode(true);
   applySettings();
   syncSettingsUI();
   updateMenuWallet();
