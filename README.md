@@ -5,7 +5,7 @@
 Браузерная 3D-игра на Three.js: танковый выживач с волнами врагов, боссами, магазином и апгрейдами.
 
 **Играть:** https://r1aven15.github.io/neon-tank-3d/
-**Android APK:** [v5.0](https://github.com/r1aven15/neon-tank-3d/releases/download/v5.0/neon-tank-3d-v5.0.apk) · [всегда свежий с сайта](https://r1aven15.github.io/neon-tank-3d/neon-tank-3d.apk) · [все релизы](https://github.com/r1aven15/neon-tank-3d/releases)
+**Android APK:** [v5.1](https://github.com/r1aven15/neon-tank-3d/releases/download/v5.1/neon-tank-3d-v5.1.apk) · [всегда свежий с сайта](https://r1aven15.github.io/neon-tank-3d/neon-tank-3d.apk) · [все релизы](https://github.com/r1aven15/neon-tank-3d/releases)
 
 | Игра | APK |
 |---|---|
@@ -14,6 +14,12 @@
 > 💰 Как запустить и монетизировать: [MONETIZATION.md](MONETIZATION.md)
 
 > 🧠 Продолжаешь работу новым чатом? Смотри [HANDOFF.md](HANDOFF.md) — там весь контекст проекта, архитектура и команды.
+
+## v5.1 — скины стали видимыми
+- 🎨 **Тёмные скины больше не чёрные**: яркость подтягивается тоном с сохранением насыщенности, узор светится через emissiveMap
+- 🫧 **Пузыри видно**: контрастные обводки + блики, тёмная основа под прозрачными скинами (BUBBLE, HOLOGRAM, CRYSTAL, GHOST)
+- 🌈 **RAINBOW реально переливается**: новая текстура-призма + цикл оттенка по кругу HSL
+- 📐 **Экран старта не обрезается**: `justify-content: safe center`, компактная вёрстка на низких экранах, заголовок не лезет под кнопки
 
 ## v5.0 — сложность, новые боссы, новая иконка
 - ⚙ **Три сложности**: ЛЕГКО (усиление раз в 5 волн, босс раз в 10), СРЕДНЕ (каждые 3 волны, босс раз в 5), СЛОЖНО (каждые 2 волны, босс раз в 3) — выбор на экране старта, сохраняется
