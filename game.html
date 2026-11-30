@@ -660,6 +660,35 @@
 
   /* выбор режима */
   #modeRow { display: flex; gap: 10px; margin: 4px 0 14px; }
+  #coopBtn { margin-top: 10px; width: 100%; max-width: 340px; }
+  #coopPanel {
+    position: fixed; inset: 0; z-index: 300; display: flex; align-items: center; justify-content: center;
+    background: rgba(0, 6, 14, 0.86); backdrop-filter: blur(6px); padding: 16px;
+  }
+  #coopPanel.hidden { display: none; }
+  .coopBox {
+    width: 100%; max-width: 380px; border: 1px solid rgba(0, 255, 220, 0.35);
+    border-radius: 16px; background: linear-gradient(160deg, #071a22, #04101a);
+    box-shadow: 0 0 40px rgba(0, 255, 220, 0.18); padding: 18px; color: #cfefff;
+  }
+  .coopBox h3 { margin: 0 0 4px; color: #00ffdd; font-size: 18px; letter-spacing: 2px; }
+  .coopBox p { margin: 0 0 14px; font-size: 12px; color: #7fb8c8; line-height: 1.5; }
+  .coopBox button {
+    width: 100%; padding: 12px; margin-bottom: 10px; border-radius: 10px; cursor: pointer;
+    border: 1px solid rgba(0, 255, 220, 0.45); background: rgba(0, 255, 220, 0.1);
+    color: #b9ffe9; font-family: inherit; font-size: 13px; letter-spacing: 1px;
+  }
+  .coopBox button:active { background: rgba(0, 255, 220, 0.25); }
+  .coopBox input {
+    width: 100%; padding: 12px; margin-bottom: 10px; border-radius: 10px; text-align: center;
+    border: 1px solid rgba(0, 255, 220, 0.45); background: rgba(0, 20, 28, 0.9);
+    color: #fff; font-family: inherit; font-size: 22px; letter-spacing: 8px; text-transform: uppercase;
+  }
+  #coopCode {
+    text-align: center; font-size: 34px; letter-spacing: 10px; color: #fff; margin: 6px 0 4px;
+    text-shadow: 0 0 18px #00ffdd;
+  }
+  #coopStatus { font-size: 12px; color: #ffd166; min-height: 16px; margin-bottom: 8px; text-align: center; }
   .modeChip {
     flex: 1;
     padding: 10px 8px;
@@ -784,12 +813,26 @@
     <button class="modeChip" id="modeRace">🏁 ГОНКА ЗА МОНЕТАМИ</button>
   </div>
   <button class="primary" id="startBtn">START BATTLE</button>
+  <button class="modeChip" id="coopBtn">🤝 ИГРАТЬ ВДВОЁМ</button>
   <div class="hint">
     <span>Левый джойстик</span> — движение<br>
     <span>Правый джойстик</span> — башня<br>
     <span>🔥</span> — стрелять, <span>💣</span> — взрыв<br>
     На ПК: <span>WASD</span>, <span>мышь</span>, <span>ЛКМ</span><br>
     Каждые 30 сек — <span>новая волна</span>, каждые 70 сек — <span>босс</span>
+  </div>
+</div>
+
+<div id="coopPanel" class="hidden">
+  <div class="coopBox">
+    <h3>🤝 КООП</h3>
+    <p>Один создаёт комнату и получает код, второй вводит его. Оба играют в одной локации, враги общие.</p>
+    <div id="coopCode"></div>
+    <div id="coopStatus"></div>
+    <button id="coopHostBtn">СОЗДАТЬ КОМНАТУ</button>
+    <input id="coopInput" maxlength="4" placeholder="КОД" autocomplete="off">
+    <button id="coopJoinBtn">ВОЙТИ ПО КОДУ</button>
+    <button id="coopCloseBtn" style="border-color:rgba(255,90,120,.5);color:#ffb3c1;background:rgba(255,90,120,.08)">ЗАКРЫТЬ</button>
   </div>
 </div>
 
@@ -833,6 +876,7 @@
 
 <!-- Three.js r128: сначала локальная копия (работает офлайн / из APK), иначе CDN -->
 <script src="three.min.js"></script>
+<script src="peerjs.min.js" onerror="var s=document.createElement('script');s.src='https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js';document.head.appendChild(s);"></script>
 <script>
   if (typeof THREE === 'undefined') {
     document.write('<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"><\/script>');
@@ -2532,6 +2576,364 @@ function initGame() {
   }
 
   // ===== ФОНОВАЯ МУЗЫКА: mp3 по локациям, с фолбэком на процедурную =====
+  // ===== КООП: роль в сети =====
+  var NET_ROLE = null;   // null | 'host' | 'client'
+
+
+  // ===================== КООП (WebRTC / PeerJS) =====================
+  var NET = {
+    peer: null, conn: null, code: null, connected: false, hostReady: false,
+    remoteMesh: null, remotePos: new THREE.Vector3(0, 0, 9), remoteRot: 0,
+    hasRemote: false, snapT: 0, sendT: 0, idSeq: 0, enemyMap: {}, els: null
+  };
+  var _netV = new THREE.Vector3();
+
+  function netTargetPos(from) {
+    if (!NET.hasRemote) return _netV.copy(tank.position);
+    var dh = (tank.position.x - from.x) * (tank.position.x - from.x) + (tank.position.z - from.z) * (tank.position.z - from.z);
+    var dr = (NET.remotePos.x - from.x) * (NET.remotePos.x - from.x) + (NET.remotePos.z - from.z) * (NET.remotePos.z - from.z);
+    return dh <= dr ? _netV.copy(tank.position) : _netV.copy(NET.remotePos);
+  }
+
+  function netSend(o) {
+    if (NET.conn && NET.conn.open) { try { NET.conn.send(o); } catch (e) {} }
+  }
+
+  function netBuildRemote() {
+    if (NET.remoteMesh) return;
+    var g = tank.clone(true);
+    g.traverse(function (o) {
+      if (o.isMesh && o.material) {
+        o.material = o.material.clone();
+        if (o.material.color) o.material.color.setHex(0x8a1f3a);
+        if (o.material.emissive) o.material.emissive.setHex(0xff2a5e);
+      }
+    });
+    g.position.copy(NET.remotePos);
+    scene.add(g);
+    NET.remoteMesh = g;
+  }
+
+  function netSnapshot() {
+    var e = [], bs = [], pk = [], i, it;
+    for (i = 0; i < enemies.length && i < 48; i++) {
+      it = enemies[i];
+      if (!it.netId) it.netId = ++NET.idSeq;
+      e.push([it.netId, +it.mesh.position.x.toFixed(1), +it.mesh.position.z.toFixed(1),
+              +it.mesh.rotation.y.toFixed(2), Math.round(it.hp), it.type]);
+    }
+    for (i = 0; i < enemyBullets.length && i < 28; i++) {
+      bs.push([+enemyBullets[i].mesh.position.x.toFixed(1), +enemyBullets[i].mesh.position.z.toFixed(1)]);
+    }
+    for (i = 0; i < pickups.length && i < 36; i++) {
+      it = pickups[i];
+      if (!it.netId) it.netId = ++NET.idSeq;
+      pk.push([it.netId, +it.mesh.position.x.toFixed(1), +it.mesh.position.z.toFixed(1), it.type]);
+    }
+    var b = boss ? [+boss.mesh.position.x.toFixed(1), +boss.mesh.position.z.toFixed(1),
+                    Math.round(boss.hp), Math.round(boss.maxHp), boss.phase] : null;
+    return { t: 's', w: game.wave, e: e, bs: bs, k: pk, b: b };
+  }
+
+  function netClearLocal() {
+    enemies.forEach(function (e) { scene.remove(e.mesh); disposeObject(e.mesh); });
+    enemies.length = 0;
+    NET.enemyMap = {};
+    pickups.forEach(function (p) { scene.remove(p.mesh); disposeObject(p.mesh); });
+    pickups.length = 0;
+    enemyBullets.forEach(function (b) { scene.remove(b.mesh); });
+    enemyBullets.length = 0;
+    if (boss) { scene.remove(boss.mesh); disposeObject(boss.mesh); boss = null; bossBar.classList.remove('active'); }
+  }
+
+  function netApplySnapshot(m) {
+    if (m.w && m.w !== game.wave) game.wave = m.w;
+
+    var seen = {}, i, d, en;
+    for (i = 0; i < m.e.length; i++) {
+      d = m.e[i];
+      seen[d[0]] = 1;
+      en = NET.enemyMap[d[0]];
+      if (!en) {
+        spawnEnemy(d[1], d[2], d[5]);
+        en = enemies[enemies.length - 1];
+        if (!en) continue;
+        en.netId = d[0];
+        NET.enemyMap[d[0]] = en;
+      }
+      en.mesh.position.x = d[1];
+      en.mesh.position.z = d[2];
+      en.mesh.rotation.y = d[3];
+      en.hp = d[4];
+    }
+    for (var key in NET.enemyMap) {
+      if (!seen[key]) {
+        var dead = NET.enemyMap[key];
+        spawnExplosion(dead.mesh.position.clone(), 0xff5522, 1.4);
+        scene.remove(dead.mesh); disposeObject(dead.mesh);
+        var ix = enemies.indexOf(dead);
+        if (ix >= 0) enemies.splice(ix, 1);
+        delete NET.enemyMap[key];
+      }
+    }
+
+    var seenP = {};
+    for (i = 0; i < m.k.length; i++) {
+      d = m.k[i];
+      seenP[d[0]] = 1;
+      var p = null;
+      for (var pi = 0; pi < pickups.length; pi++) if (pickups[pi].netId === d[0]) { p = pickups[pi]; break; }
+      if (!p) {
+        spawnPickupAt(new THREE.Vector3(d[1], 0, d[2]), d[3]);
+        p = pickups[pickups.length - 1];
+        if (!p) continue;
+        p.netId = d[0];
+      }
+      p.mesh.position.x = d[1];
+      p.mesh.position.z = d[2];
+    }
+    for (i = pickups.length - 1; i >= 0; i--) {
+      if (pickups[i].netId && !seenP[pickups[i].netId]) {
+        scene.remove(pickups[i].mesh); disposeObject(pickups[i].mesh);
+        pickups.splice(i, 1);
+      }
+    }
+
+    while (enemyBullets.length < m.bs.length) {
+      var bm = new THREE.Mesh(bulletGeo, enemyBulletMat);
+      bm.position.set(0, 1.1, 0);
+      scene.add(bm);
+      enemyBullets.push({ mesh: bm, dir: new THREE.Vector3(), speed: 0, life: 999, damage: 0, net: true });
+    }
+    while (enemyBullets.length > m.bs.length) {
+      var extra = enemyBullets.pop();
+      scene.remove(extra.mesh);
+    }
+    for (i = 0; i < m.bs.length; i++) {
+      enemyBullets[i].mesh.position.set(m.bs[i][0], 1.1, m.bs[i][1]);
+    }
+
+    if (m.b) {
+      if (!boss) {
+        try { spawnBoss(); } catch (e) {}
+        if (boss) bossBar.classList.add('active');
+      }
+      if (boss) {
+        boss.mesh.position.x = m.b[0];
+        boss.mesh.position.z = m.b[1];
+        boss.hp = m.b[2];
+        boss.maxHp = m.b[3] || boss.maxHp;
+        boss.phase = m.b[4] || 1;
+        bossFill.style.width = Math.max(0, boss.hp / boss.maxHp * 100) + '%';
+      }
+    } else if (boss) {
+      spawnExplosion(boss.mesh.position.clone().setY(2), 0xffaa00, 6);
+      scene.remove(boss.mesh); disposeObject(boss.mesh);
+      boss = null;
+      bossBar.classList.remove('active');
+    }
+  }
+
+  function netSpawnClientBullet(m) {
+    var b = new THREE.Mesh(bulletGeo, bulletMat);
+    b.position.set(m.x, 1.4, m.z);
+    var dir = new THREE.Vector3(m.dx, 0, m.dz);
+    if (dir.lengthSq() < 0.01) return;
+    dir.normalize();
+    attachTracer(b, tracerGeo, tracerMat, dir);
+    scene.add(enableGlow(b));
+    var nb = { mesh: b, dir: dir, speed: 62, life: 2.0, damage: m.dmg || 1, fromClient: true };
+    bullets.push(nb);
+    try { applyMods(nb); } catch (e) {}
+  }
+
+  function netSendShot() {
+    var wp = new THREE.Vector3();
+    try { muzzles[0].getWorldPosition(wp); } catch (e) { wp.copy(tank.position); }
+    var dir = new THREE.Vector3(0, 0, -1).applyQuaternion(turret.getWorldQuaternion(new THREE.Quaternion()));
+    netSend({ t: 'shot', x: +wp.x.toFixed(2), z: +wp.z.toFixed(2),
+              dx: +dir.x.toFixed(3), dz: +dir.z.toFixed(3), dmg: 1 + dmgBonus() });
+  }
+
+  function netGrantPickup(pk) {
+    var ty = pk.type, n = 0;
+    if (ty === 'coin') n = 5 * (game.coinMul || 1);
+    netSend({ t: 'grant', ty: ty, n: n });
+    spawnExplosion(pk.mesh.position.clone(), 0xffee66, 0.8);
+    scene.remove(pk.mesh); disposeObject(pk.mesh);
+    var ix = pickups.indexOf(pk);
+    if (ix >= 0) pickups.splice(ix, 1);
+  }
+
+  function netTick(dt) {
+    if (!NET.connected) return;
+    if (NET_ROLE === 'host') {
+      NET.snapT += dt;
+      if (NET.snapT >= 0.07) { NET.snapT = 0; netSend(netSnapshot()); }
+      if (NET.remoteMesh && NET.hasRemote) {
+        var k = Math.min(1, dt * 11);
+        NET.remoteMesh.position.x += (NET.remotePos.x - NET.remoteMesh.position.x) * k;
+        NET.remoteMesh.position.z += (NET.remotePos.z - NET.remoteMesh.position.z) * k;
+        var dr = NET.remoteRot - NET.remoteMesh.rotation.y;
+        while (dr > Math.PI) dr -= Math.PI * 2;
+        while (dr < -Math.PI) dr += Math.PI * 2;
+        NET.remoteMesh.rotation.y += dr * Math.min(1, dt * 9);
+      }
+    } else if (NET_ROLE === 'client') {
+      NET.sendT += dt;
+      if (NET.sendT >= 0.05) {
+        NET.sendT = 0;
+        netSend({ t: 'p', x: +tank.position.x.toFixed(2), z: +tank.position.z.toFixed(2), y: +tank.rotation.y.toFixed(3) });
+      }
+    }
+  }
+
+  function netUI() {
+    if (NET.els) return NET.els;
+    NET.els = {
+      panel: document.getElementById('coopPanel'),
+      code: document.getElementById('coopCode'),
+      status: document.getElementById('coopStatus'),
+      host: document.getElementById('coopHostBtn'),
+      join: document.getElementById('coopJoinBtn'),
+      input: document.getElementById('coopInput'),
+      close: document.getElementById('coopCloseBtn'),
+      btn: document.getElementById('coopBtn')
+    };
+    bindClick(NET.els.btn, function () { NET.els.panel.classList.remove('hidden'); });
+    bindClick(NET.els.close, function () {
+      NET.els.panel.classList.add('hidden');
+      if (NET.peer) { try { NET.peer.destroy(); } catch (e) {} }
+      NET.peer = null; NET.conn = null; NET.connected = false; NET.hostReady = false;
+      NET_ROLE = null;
+    });
+    bindClick(NET.els.host, netHostStart);
+    bindClick(NET.els.join, function () { netJoin(NET.els.input.value.trim().toUpperCase()); });
+    return NET.els;
+  }
+
+  function netStatus(msg, color) {
+    var ui = netUI();
+    ui.status.textContent = msg || '';
+    ui.status.style.color = color || '#ffd166';
+  }
+
+  function netNoPeer() {
+    netStatus('Нет интернета или PeerJS не загрузился', '#ff8090');
+  }
+
+  function netHostStart() {
+    var ui = netUI();
+    if (typeof Peer === 'undefined') { netNoPeer(); return; }
+    NET_ROLE = 'host';
+    var code = '';
+    var chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+    for (var i = 0; i < 4; i++) code += chars[Math.floor(Math.random() * chars.length)];
+    NET.code = code;
+    ui.code.textContent = code;
+    netStatus('Создаю комнату...');
+    var peer = new Peer('nt3d-' + code, { debug: 0 });
+    NET.peer = peer;
+    peer.on('open', function () { netStatus('Ждём второго игрока...'); });
+    peer.on('error', function (e) { netStatus('Ошибка: ' + (e.type || 'network'), '#ff8090'); });
+    peer.on('connection', function (conn) {
+      NET.conn = conn;
+      conn.on('open', function () {
+        NET.connected = true;
+        NET.hostReady = true;
+        netStatus('Подключено! Запускаю...', '#7dffb0');
+        ui.panel.classList.add('hidden');
+        netSend({ t: 'hello', loc: game.currentLoc });
+        startGame();
+      });
+      conn.on('data', netOnData);
+      conn.on('close', function () {
+        NET.connected = false;
+        NET.hasRemote = false;
+        if (NET.remoteMesh) { scene.remove(NET.remoteMesh); NET.remoteMesh = null; }
+        showToast('Друг отключился');
+      });
+    });
+  }
+
+  function netJoin(code) {
+    var ui = netUI();
+    if (typeof Peer === 'undefined') { netNoPeer(); return; }
+    if (!code || code.length < 4) { netStatus('Введи 4-символьный код', '#ff8090'); return; }
+    NET_ROLE = 'client';
+    netStatus('Подключаюсь...');
+    var peer = new Peer({ debug: 0 });
+    NET.peer = peer;
+    peer.on('error', function (e) { netStatus('Ошибка: ' + (e.type || 'network'), '#ff8090'); });
+    peer.on('open', function () {
+      var conn = peer.connect('nt3d-' + code, { reliable: true });
+      NET.conn = conn;
+      conn.on('open', function () {
+        NET.connected = true;
+        netStatus('Подключено! Ждём хоста...', '#7dffb0');
+        ui.panel.classList.add('hidden');
+      });
+      conn.on('data', netOnData);
+      conn.on('close', function () {
+        NET.connected = false;
+        showToast('Хост отключился');
+      });
+    });
+  }
+
+  function netOnData(d) {
+    if (!d || !d.t) return;
+    if (NET_ROLE === 'host') netHostData(d); else netClientData(d);
+  }
+
+  function netHostData(d) {
+    if (d.t === 'p') {
+      NET.remotePos.set(d.x, 0, d.z);
+      NET.remoteRot = d.y;
+      if (!NET.hasRemote) { NET.hasRemote = true; netBuildRemote(); }
+    } else if (d.t === 'shot') {
+      netSpawnClientBullet(d);
+    } else if (d.t === 'take') {
+      for (var i = 0; i < pickups.length; i++) {
+        var pk = pickups[i];
+        if (pk.netId === d.id) {
+          var dx = pk.mesh.position.x - NET.remotePos.x, dz = pk.mesh.position.z - NET.remotePos.z;
+          if (dx * dx + dz * dz < 12) netGrantPickup(pk);
+          break;
+        }
+      }
+    }
+  }
+
+  function netClientData(d) {
+    if (d.t === 's') {
+      netApplySnapshot(d);
+    } else if (d.t === 'hello') {
+      game.currentLoc = d.loc || 'green';
+      setTimeout(function () {
+        startGame();
+        setTimeout(netClearLocal, 80);
+      }, 150);
+    } else if (d.t === 'hurt') {
+      hurtPlayer(d.d || 10);
+    } else if (d.t === 'coin') {
+      game.coins += d.n || 0;
+      game.score += d.sc || 0;
+      game.kills = (game.kills || 0) + 1;
+    } else if (d.t === 'grant') {
+      try { AudioEngine.pickup(); } catch (e) {}
+      if (d.ty === 'coin') { game.coins += d.n || 0; showToast('+' + (d.n || 0) + ' монет'); }
+      else if (d.ty === 'heal') { game.hp = Math.min(game.maxHp, game.hp + 25); showToast('+25 HP'); }
+      else if (d.ty === 'bomb') { game.bombs++; showToast('+1 BOMB'); }
+      else if (d.ty === 'shield') { game.shieldTime = 8; showToast('SHIELD 8s'); }
+      else if (d.ty === 'rapid') { game.rapidFire = 6; showToast('RAPID FIRE 6s'); }
+      else if (d.ty === 'mine') { game.mineStock = (game.mineStock || 0) + 2; showToast('+2 MINE'); }
+      else if (d.ty === 'chest') { openChest(); }
+    }
+  }
+
+  netUI();
+
   var MusicPlayer = (function () {
     var files = {
       green: 'music/green.mp3', snow: 'music/snow.mp3', desert: 'music/desert.mp3',
@@ -3676,6 +4078,7 @@ function initGame() {
   }
 
   function fireBullet() {
+    if (NET_ROLE === 'client') netSendShot();
     var wType = game.weapon;
     if (wType === 'shotgun') {
       // 3 пули веером
@@ -3961,7 +4364,11 @@ function initGame() {
     AudioEngine.enemyDeath();
     // Часть награды сразу, остальное — монетами на земле
     var reward = Math.max(1, Math.round(en.coins * comboMultiplier() * (en.elite ? 1.6 : 1)));
-    game.coins += Math.ceil(reward * 0.6);
+    if (NET_ROLE === 'host' && en.lastHitBy === 'client') {
+      netSend({ t: 'coin', n: Math.ceil(reward * 0.6), sc: en.score || 50 });
+    } else {
+      game.coins += Math.ceil(reward * 0.6);
+    }
     for (var d = 0; d < Math.min(3, Math.max(1, Math.round(reward * 0.4))); d++) spawnPickupAt(en.mesh.position.clone(), 'coin');
     scene.remove(en.mesh);
     disposeObject(en.mesh);
@@ -4419,6 +4826,7 @@ function initGame() {
   }
 
   function hurtBoss(amount) {
+    if (NET_ROLE === 'client') return;
     if (!boss) return;
     if (boss.shieldTime > 0) {
       if (!boss.shieldHitShown) {
@@ -6536,6 +6944,7 @@ function initGame() {
   }
 
   function updateGame(dt) {
+    netTick(dt);
     AudioEngine.setTension(game.hp / game.maxHp < 0.32);
     // ===== ДВИЖЕНИЕ =====
     var inputX = joyX, inputZ = joyY;
@@ -6692,7 +7101,8 @@ function initGame() {
           if (b.hitSet && b.hitSet.indexOf(en) >= 0) continue;
           var pdmg = (b.damage || 1) + dmgBonus();
           if (b.falloff) pdmg = Math.max(1, Math.round(pdmg * Math.max(0.25, 1 - Math.max(0, (b.travel || 0) - 4) / 14)));
-          en.hp -= pdmg;
+          if (NET_ROLE !== 'client') en.hp -= pdmg;
+          if (b.fromClient) en.lastHitBy = 'client';
           spawnExplosion(b.mesh.position.clone(), 0xffaa00, 0.8);
           showHitMarker();
           if (b.hitSet) b.hitSet.push(en);
@@ -6899,8 +7309,10 @@ function initGame() {
     // ===== ВРАГИ =====
     for (var enj = enemies.length - 1; enj >= 0; enj--) {
       var en2 = enemies[enj];
-      var ex = tank.position.x - en2.mesh.position.x;
-      var ez = tank.position.z - en2.mesh.position.z;
+      if (NET_ROLE === 'client') continue;   // в коопе врагов считает хост
+      var _tp = netTargetPos(en2.mesh.position);
+      var ex = _tp.x - en2.mesh.position.x;
+      var ez = _tp.z - en2.mesh.position.z;
       var ed = Math.sqrt(ex*ex + ez*ez) || 0.001;
 
       // ВОР: не стреляет, догоняет и отбирает монеты
@@ -6972,7 +7384,7 @@ function initGame() {
           en2.fireCooldown = en2.type === 'scout' ? rand(1.9, 2.8) : (en2.type === 'brute' ? rand(3.2, 4.4) : rand(2.5, 3.6));
           var mpos = new THREE.Vector3();
           en2.muzzle.getWorldPosition(mpos);
-          fireEnemyBullet(mpos, tank.position.clone().setY(1), en2.type === 'brute' ? 8 : (en2.type === 'scout' ? 3 : 5), en2.type === 'scout' ? 22 : 19);
+          fireEnemyBullet(mpos, _tp.clone().setY(1), en2.type === 'brute' ? 8 : (en2.type === 'scout' ? 3 : 5), en2.type === 'scout' ? 22 : 19);
           spawnFlash(mpos);
         }
       }
@@ -7008,7 +7420,7 @@ function initGame() {
     }
 
     // ===== БОСС =====
-    if (boss) {
+    if (boss && NET_ROLE !== 'client') {
       var bdx = tank.position.x - boss.mesh.position.x;
       var bdz = tank.position.z - boss.mesh.position.z;
       var bd = Math.sqrt(bdx*bdx + bdz*bdz);
@@ -7112,6 +7524,7 @@ function initGame() {
     // Волны каждые 30 секунд
     updateTracks(dt);
     grassUniform.value.set(tank.position.x, tank.position.z);
+    if (NET_ROLE !== 'client') {
     game.waveTimer += dt;
     var waveLen = Math.max(16, 26 - game.wave * 0.6);
     if (game.waveTimer >= waveLen) {
@@ -7132,6 +7545,7 @@ function initGame() {
         showToast('🎁 НА КАРТЕ СУНДУК!');
       }
       if (game.wave >= 6) showToast('⚠ ВРАГИ СТАЛИ КРЕПЧЕ — ПОРА В МАГАЗИН');
+    }
     }
 
     // Спавн врагов
@@ -7156,19 +7570,29 @@ function initGame() {
       var ebPrevX = eb.mesh.position.x, ebPrevZ = eb.mesh.position.z;
       eb.mesh.position.addScaledVector(eb.dir, eb.speed * dt);
       eb.life -= dt;
+      if (NET_ROLE === 'host' && NET.hasRemote && !eb.net) {
+        var rdx = eb.mesh.position.x - NET.remotePos.x, rdz = eb.mesh.position.z - NET.remotePos.z;
+        if (rdx * rdx + rdz * rdz < 4.4) {
+          netSend({ t: 'hurt', d: eb.damage || 10 });
+          spawnExplosion(eb.mesh.position.clone(), 0xff3366, 1.2);
+          scene.remove(eb.mesh);
+          enemyBullets.splice(ebi, 1);
+          continue;
+        }
+      }
       var tdy = eb.mesh.position.y - 1;
       var ebHit = segDist(tank.position.x, tank.position.z, ebPrevX, ebPrevZ, eb.mesh.position.x, eb.mesh.position.z) < 1.7 && Math.abs(tdy) < 1.3;
       if (ebHit) {
         if (game.shieldTime > 0) spawnExplosion(eb.mesh.position.clone(), 0x00aaff, 1.5);
         scene.remove(eb.mesh);
         enemyBullets.splice(ebi, 1);
-        if (game.shieldTime <= 0 && eb.freeze) {
+        if (NET_ROLE !== 'client' && game.shieldTime <= 0 && eb.freeze) {
           game.freezeTimer = 2.2;
           showToast('❄ ЗАМОРОЖЕН!');
           AudioEngine.impact();
           spawnExplosion(eb.mesh.position.clone(), 0x66ddff, 1.6);
         }
-        if (game.shieldTime <= 0 && hurtPlayer(eb.damage || 10)) return;
+        if (NET_ROLE !== 'client' && game.shieldTime <= 0 && hurtPlayer(eb.damage || 10)) return;
         continue;
       }
       if (eb.life <= 0) { scene.remove(eb.mesh); enemyBullets.splice(ebi, 1); }
@@ -7198,6 +7622,13 @@ function initGame() {
       }
       var pdx = pk.mesh.position.x - tank.position.x;
       var pdz = pk.mesh.position.z - tank.position.z;
+      if (NET_ROLE === 'client') {
+        if (Math.abs(pdx) < 1.8 && Math.abs(pdz) < 1.8 && pk.netId && !pk.takeSent) {
+          pk.takeSent = true;
+          netSend({ t: 'take', id: pk.netId });
+        }
+        continue;
+      }
       if (Math.abs(pdx) < 1.5 && Math.abs(pdz) < 1.5) {
         AudioEngine.pickup();
         if (pk.type === 'heal') {
