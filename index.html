@@ -704,6 +704,12 @@
     text-shadow: 0 0 18px #00ffdd;
   }
   #coopStatus { font-size: 12px; color: #ffd166; min-height: 16px; margin-bottom: 8px; text-align: center; }
+  .diffHint {
+    font-size: 11px; color: #7fa8b8; margin: 6px 0 2px; text-align: center;
+    max-width: 340px; letter-spacing: 0.4px; min-height: 14px;
+  }
+  .diffChip.active { border-color: #ffd166; color: #ffe9a8; background: rgba(255,209,102,0.16); }
+
   .modeChip {
     flex: 1;
     padding: 10px 8px;
@@ -975,6 +981,13 @@
     <button class="modeChip active" id="modeSurv">🛡 ВЫЖИВАНИЕ</button>
     <button class="modeChip" id="modeRace">🏁 ГОНКА ЗА МОНЕТАМИ</button>
   </div>
+  <div style="color:#0ff;font-size:12px;letter-spacing:2px;margin:10px 0 6px">СЛОЖНОСТЬ:</div>
+  <div id="diffRow">
+    <button class="modeChip diffChip" data-diff="easy">😌 ЛЕГКО</button>
+    <button class="modeChip diffChip active" data-diff="normal">⚔ СРЕДНЕ</button>
+    <button class="modeChip diffChip" data-diff="hard">💀 СЛОЖНО</button>
+  </div>
+  <div id="diffHint" class="diffHint">Враги крепчают каждые 3 волны · босс раз в 5 волн</div>
   <button class="primary" id="startBtn">START BATTLE</button>
   <button class="mmBtn" id="startBack" style="max-width:340px;padding:10px;font-size:12px">← В МЕНЮ</button>
   <button class="modeChip" id="coopBtn">🤝 ИГРАТЬ ВДВОЁМ</button>
@@ -1002,7 +1015,7 @@
   <div id="promoStatus" class="promoStatus"></div>
   <button class="primary" id="setResetBtn" style="margin-top:8px;border-color:#ff5a78;color:#ffd6dd;background:rgba(255,60,90,0.18);box-shadow:none">СБРОСИТЬ ПРОГРЕСС</button>
   <button class="primary" id="setBackBtn" style="margin-top:6px">← НАЗАД</button>
-  <div class="ver">NEON TANK 3D · v4.1</div>
+  <div class="ver">NEON TANK 3D · v5.0</div>
 </div>
 
 <div id="adOverlay" class="hidden">
@@ -3307,6 +3320,41 @@ function initGame() {
     showScreen('shop');
   }
 
+  // ===================== СЛОЖНОСТЬ =====================
+  var DIFFICULTY = {
+    easy: {
+      name: 'ЛЕГКО', hp: 0.06, dmg: 0.010, spd: 0.4,
+      surge: 5, surgeK: 1.10, bossEvery: 10, waveLen: 34, spawn: 1.3, coins: 1.2, bossHp: 0.8,
+      hint: 'Враги крепчают раз в 5 волн · босс раз в 10 волн'
+    },
+    normal: {
+      name: 'СРЕДНЕ', hp: 0.15, dmg: 0.035, spd: 1.0,
+      surge: 3, surgeK: 1.12, bossEvery: 5, waveLen: 26, spawn: 1.0, coins: 1.0, bossHp: 1.0,
+      hint: 'Враги крепчают каждые 3 волны · босс раз в 5 волн'
+    },
+    hard: {
+      name: 'СЛОЖНО', hp: 0.28, dmg: 0.06, spd: 1.6,
+      surge: 2, surgeK: 1.15, bossEvery: 3, waveLen: 20, spawn: 0.85, coins: 1.5, bossHp: 1.2,
+      hint: 'Враги крепчают каждые 2 волны · босс раз в 3 волны'
+    }
+  };
+
+  function D() { return DIFFICULTY[game.diff] || DIFFICULTY.normal; }
+  // ступенчатое «усиление» — растёт рывками каждые surge волн
+  function surgeK() { return Math.min(4, Math.pow(D().surgeK, Math.floor((game.wave - 1) / D().surge))); }
+  function dmgK() { return 1 + (game.wave - 1) * D().dmg; }
+
+  function setDifficulty(key) {
+    if (!DIFFICULTY[key]) return;
+    game.diff = key;
+    document.querySelectorAll('.diffChip').forEach(function (b) {
+      b.classList.toggle('active', b.dataset.diff === key);
+    });
+    var hint = document.getElementById('diffHint');
+    if (hint) hint.textContent = DIFFICULTY[key].hint;
+    saveProgress();
+  }
+
   // ===================== ПРОМОКОДЫ =====================
   // Ключ можно писать как угодно: регистр, пробелы и дефисы при вводе игнорируются.
   var PROMO_CODES = {
@@ -4929,13 +4977,13 @@ function initGame() {
     group.scale.setScalar(base.scale * (elite ? 1.15 : 1));
     scene.add(group);
 
-    var hp = Math.max(3, Math.round(base.hp * 4 * (1 + game.distance / 100 + game.wave * 0.3)));
+    var hp = Math.max(3, Math.round(base.hp * 4 * (1 + game.distance / 100 + game.wave * D().hp) * surgeK()));
     if (elite) hp = Math.round(hp * 3);
     enemies.push({
       mesh: group, type: type, elite: elite,
       turret: enTurret, muzzle: enMuzzle,
       hp: hp, maxHp: hp,
-      speed: base.speed + game.distance * 0.0008,
+      speed: base.speed + game.distance * 0.0008 * D().spd,
       coins: base.coins + (elite ? 5 : 0),
       score: base.score + (elite ? 150 : 0),
       fireCooldown: rand(1.2, 3),
@@ -5325,6 +5373,126 @@ function initGame() {
   }
   // ===== БОСС =====
   var boss = null;
+  // ===================== БОССЫ: СКИНЫ ПО УРОВНЮ =====================
+  var BOSS_SKINS = [
+    { name: 'CRIMSON', body: 0x2a0709, plate: 0x5c1218, glow: 0xff2b3d, accent: 0xffb020, core: 0xff4455 },
+    { name: 'VIOLET',  body: 0x180630, plate: 0x3a1470, glow: 0xb44dff, accent: 0xff4ddd, core: 0xd070ff },
+    { name: 'TOXIC',   body: 0x0b2004, plate: 0x1e4a0c, glow: 0x8dff2b, accent: 0xd8ff33, core: 0xb6ff45 },
+    { name: 'CRYO',    body: 0x04182a, plate: 0x0e3d5e, glow: 0x35d0ff, accent: 0xaaf0ff, core: 0x7ce8ff },
+    { name: 'VOID',    body: 0x100820, plate: 0x2a1a44, glow: 0xffd24a, accent: 0xff6a00, core: 0xfff2b0 }
+  ];
+  function bossSkin(lvl) { return BOSS_SKINS[(lvl - 1) % BOSS_SKINS.length]; }
+
+  function buildBossMesh(lvl) {
+    var sk = bossSkin(lvl);
+    var g = new THREE.Group();
+    var matBody = new THREE.MeshStandardMaterial({ color: sk.body, roughness: 0.45, metalness: 0.8, emissive: sk.glow, emissiveIntensity: 0.10 });
+    var matPlate = new THREE.MeshStandardMaterial({ color: sk.plate, roughness: 0.32, metalness: 0.9, emissive: sk.glow, emissiveIntensity: 0.22 });
+    var matGlow = new THREE.MeshStandardMaterial({ color: sk.glow, emissive: sk.glow, emissiveIntensity: 2.4, roughness: 0.2 });
+    var matAccent = new THREE.MeshStandardMaterial({ color: sk.accent, emissive: sk.accent, emissiveIntensity: 2.0, roughness: 0.25 });
+    var matDark = new THREE.MeshStandardMaterial({ color: 0x07070c, roughness: 0.55, metalness: 0.75 });
+
+    function add(mesh, x, y, z) {
+      mesh.position.set(x, y, z);
+      mesh.castShadow = true; mesh.receiveShadow = true;
+      g.add(mesh);
+      return mesh;
+    }
+
+    // ходовая: траки, светящаяся кромка, катки
+    [-1, 1].forEach(function (side) {
+      add(new THREE.Mesh(new THREE.BoxGeometry(1.1, 1.5, 8.2), matDark), side * 3.15, 0.75, 0);
+      var rim = add(new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.12, 8.3), matGlow), side * 3.15, 1.5, 0);
+      rim.castShadow = false;
+      for (var w = 0; w < 5; w++) {
+        var wheel = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.62, 0.9, 10), matPlate);
+        wheel.rotation.z = Math.PI / 2;
+        add(wheel, side * 3.35, 0.7, -3.2 + w * 1.6);
+      }
+    });
+
+    // корпус, палуба, скошенный нос
+    add(new THREE.Mesh(new THREE.BoxGeometry(6.2, 2.0, 7.2), matBody), 0, 1.6, 0);
+    add(new THREE.Mesh(new THREE.BoxGeometry(5.4, 0.55, 6.4), matPlate), 0, 2.75, 0);
+    var nose = add(new THREE.Mesh(new THREE.BoxGeometry(4.6, 1.2, 1.6), matPlate), 0, 1.9, -3.6);
+    nose.rotation.x = -0.25;
+
+    // башня и купол
+    add(new THREE.Mesh(new THREE.CylinderGeometry(2.15, 2.5, 1.5, 8), matBody), 0, 3.75, 0.2);
+    add(new THREE.Mesh(new THREE.SphereGeometry(1.5, 16, 10, 0, Math.PI * 2, 0, Math.PI / 2), matPlate), 0, 4.45, 0.2);
+
+    // стволы: чем выше уровень, тем больше
+    var barrels = lvl >= 5 ? 3 : (lvl >= 3 ? 2 : 1);
+    for (var bi = 0; bi < barrels; bi++) {
+      var off = barrels === 1 ? 0 : (bi - (barrels - 1) / 2) * 1.6;
+      var bar = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.34, 5.4, 10), matDark);
+      bar.rotation.x = Math.PI / 2;
+      add(bar, off, 3.25, -3.9);
+      var ring = new THREE.Mesh(new THREE.TorusGeometry(0.36, 0.09, 6, 12), matGlow);
+      add(ring, off, 3.25, -6.4);
+    }
+    // надбровная плита — придаёт злой силуэт
+    var brow = add(new THREE.Mesh(new THREE.BoxGeometry(4.2, 0.55, 0.9), matDark), 0, 3.95, -3.0);
+    brow.rotation.x = 0.18;
+    // светящаяся решётка на носу
+    for (var gr = 0; gr < 4; gr++) {
+      var slat = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.9, 0.14), matGlow);
+      add(slat, -1.05 + gr * 0.7, 2.0, -4.15);
+    }
+    // вентиляция по бортам
+    [-1, 1].forEach(function (sd) {
+      for (var v = 0; v < 3; v++) {
+        var vent = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.5, 1.1), matAccent);
+        add(vent, sd * 3.12, 1.9, -1.6 + v * 1.5);
+      }
+    });
+
+    // ядро-глаз с кольцом
+    var core = new THREE.Mesh(new THREE.SphereGeometry(0.78, 16, 12),
+      new THREE.MeshStandardMaterial({ color: sk.core, emissive: sk.core, emissiveIntensity: 3.2, roughness: 0.15 }));
+    core.position.set(0, 4.35, -1.95);
+    g.add(core);
+    var coreRing = new THREE.Mesh(new THREE.TorusGeometry(1.15, 0.09, 6, 20), matAccent);
+    coreRing.position.copy(core.position);
+    g.add(coreRing);
+
+    // слабое место — попадание бьёт x2.5
+    var weak = new THREE.Mesh(new THREE.SphereGeometry(0.7, 14, 10),
+      new THREE.MeshStandardMaterial({ color: 0xffdd00, emissive: 0xffcc00, emissiveIntensity: 2.8, roughness: 0.2 }));
+    weak.position.set(0, 2.4, -3.55);
+    g.add(weak);
+
+    // шипы по бортам — с уровнем больше
+    var spikes = Math.min(10, 4 + lvl);
+    for (var sp2 = 0; sp2 < spikes; sp2++) {
+      var cone = new THREE.Mesh(new THREE.ConeGeometry(0.38, 1.4, 5), matPlate);
+      var a = (sp2 / spikes) * Math.PI * 2;
+      cone.position.set(Math.cos(a) * 3.5, 1.7, Math.sin(a) * 3.9);
+      cone.rotation.z = Math.PI / 2;
+      cone.rotation.y = -a;
+      cone.castShadow = true;
+      g.add(cone);
+    }
+
+    // вращающиеся энергокольца
+    var rings = [];
+    for (var r2 = 0; r2 < 2; r2++) {
+      var ering = new THREE.Mesh(new THREE.TorusGeometry(4.1 + r2 * 0.35, 0.08, 6, 36),
+        new THREE.MeshBasicMaterial({ color: sk.glow, transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false }));
+      ering.rotation.x = Math.PI / 2 + (r2 ? 0.35 : -0.2);
+      ering.position.y = 2.6 + r2 * 0.5;
+      g.add(ering);
+      rings.push(ering);
+    }
+
+    // маяк на куполе
+    var beacon = new THREE.Mesh(new THREE.SphereGeometry(0.28, 10, 8), matAccent);
+    beacon.position.set(0, 5.9, 0.2);
+    g.add(beacon);
+
+    return { group: g, core: core, weak: weak, rings: rings, beacon: beacon, skin: sk };
+  }
+
   function spawnBoss() {
     if (boss) return;
     game.bossLevel = (game.bossLevel || 0) + 1;
@@ -5334,67 +5502,25 @@ function initGame() {
     var x = Math.cos(angle) * dist;
     var z = Math.sin(angle) * dist;
 
-    var group = new THREE.Group();
-    // Корпус огромный
-    var bodyMat = new THREE.MeshStandardMaterial({
-      color: 0x330000, roughness: 0.4, metalness: 0.7,
-      emissive: 0xff0000, emissiveIntensity: 0.6
-    });
-    var body = new THREE.Mesh(new THREE.BoxGeometry(5, 3, 6), bodyMat);
-    body.position.y = 1.8; body.castShadow = true; body.receiveShadow = true;
-    group.add(body);
-    // Башня
-    var bTurret = new THREE.Mesh(new THREE.CylinderGeometry(1.8, 1.8, 1.4, 12),
-      new THREE.MeshStandardMaterial({ color: 0x550000, roughness: 0.4, metalness: 0.8, emissive: 0xff2200, emissiveIntensity: 0.7 }));
-    bTurret.position.y = 4.0; bTurret.castShadow = true;
-    group.add(bTurret);
-    // Пушка
-    var bBarrel = makeCylinder(0.35, 0.45, 3.5, new THREE.MeshStandardMaterial({ color: 0x111111, metalness: 0.9, roughness: 0.2 }), 12);
-    bBarrel.rotation.x = Math.PI / 2;
-    bBarrel.position.set(0, 4.1, -3);
-    bBarrel.castShadow = true;
-    group.add(bBarrel);
-    // Глаз-ядро
-    var core = new THREE.Mesh(
-      new THREE.SphereGeometry(0.6, 16, 12),
-      new THREE.MeshStandardMaterial({ color: 0xff0000, emissive: 0xff0000, emissiveIntensity: 3 })
-    );
-    core.position.set(0, 4.1, -1.5);
-    group.add(core);
-    // слабое место — жёлтое ядро на лбу босса: попадание бьёт x2.5
-    var weak = new THREE.Mesh(
-      new THREE.SphereGeometry(0.62, 14, 10),
-      new THREE.MeshStandardMaterial({ color: 0xffdd00, emissive: 0xffcc00, emissiveIntensity: 2.8 })
-    );
-    weak.position.set(0, 2.35, -3.25);
-    group.add(weak);
-    // Шипы
-    for (var sp = 0; sp < 6; sp++) {
-      var spike = new THREE.Mesh(
-        new THREE.ConeGeometry(0.4, 1.2, 6),
-        new THREE.MeshStandardMaterial({ color: 0x880000, emissive: 0x440000, emissiveIntensity: 1 })
-      );
-      var a = (sp / 6) * Math.PI * 2;
-      spike.position.set(Math.cos(a) * 3, 1.8, Math.sin(a) * 3.5);
-      spike.rotation.z = Math.PI / 2;
-      spike.rotation.y = -a;
-      group.add(spike);
-    }
+    var built = buildBossMesh(lvl);
+    var group = built.group;
+    var core = built.core;
+    var weak = built.weak;
 
     // энергетический щит — включается на время, в это время босс неуязвим
     var shieldMesh = new THREE.Mesh(
-      new THREE.SphereGeometry(6.2, 20, 14),
+      new THREE.SphereGeometry(7.0, 20, 14),
       new THREE.MeshBasicMaterial({ color: 0x55ddff, transparent: true, opacity: 0.42, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending })
     );
-    shieldMesh.position.y = 2.2;
+    shieldMesh.position.y = 2.6;
     shieldMesh.visible = false;
     group.add(shieldMesh);
     // сетка поверх — видно, что щит «энергетический»
     var shieldGrid = new THREE.Mesh(
-      new THREE.SphereGeometry(6.3, 14, 9),
+      new THREE.SphereGeometry(7.1, 14, 9),
       new THREE.MeshBasicMaterial({ color: 0x99eeff, wireframe: true, transparent: true, opacity: 0.35, depthWrite: false, blending: THREE.AdditiveBlending })
     );
-    shieldGrid.position.y = 2.2;
+    shieldGrid.position.y = 2.6;
     shieldGrid.visible = false;
     group.add(shieldGrid);
 
@@ -5403,8 +5529,8 @@ function initGame() {
 
     boss = {
       mesh: group,
-      hp: 150 + (lvl - 1) * 120,
-      maxHp: 150 + (lvl - 1) * 120,
+      hp: Math.round((150 + (lvl - 1) * 120) * D().bossHp),
+      maxHp: Math.round((150 + (lvl - 1) * 120) * D().bossHp),
       speed: 2.0 + (lvl - 1) * 0.15,
       fireCooldown: 2,
       summonCooldown: 5,
@@ -5416,11 +5542,14 @@ function initGame() {
       shieldGrid: shieldGrid,
       shieldTime: 0,
       shieldCd: 12,
-      freezeCd: 7
+      freezeCd: 7,
+      rings: built.rings,
+      beacon: built.beacon,
+      skinName: built.skin.name
     };
     AudioEngine.bossRoar();
     bossFill.style.width = '100%';
-    document.getElementById('bossLabel').textContent = 'BOSS LVL ' + lvl;
+    document.getElementById('bossLabel').textContent = 'BOSS LVL ' + lvl + ' · ' + built.skin.name;
     bossBar.classList.add('active');
     showToast('⚠ BOSS LVL ' + lvl);
   }
@@ -5463,7 +5592,7 @@ function initGame() {
       var dir = new THREE.Vector3().subVectors(targetPos, pos).normalize();
       dir.applyAxisAngle(new THREE.Vector3(0,1,0), i * 0.12);
       scene.add(enableGlow(b));
-      enemyBullets.push({ mesh: b, dir: dir, speed: 20, life: 3.5, damage: 12 });
+      enemyBullets.push({ mesh: b, dir: dir, speed: 20, life: 3.5, damage: Math.round(12 * dmgK()) });
     }
   }
 
@@ -5700,7 +5829,8 @@ function initGame() {
     weaponSkin: 'steel',
     ownedWeaponSkins: ['steel'],
     dmgBoostTime: 0, rateBoostTime: 0, tempWeapon: null,
-    adminMode: false, redeemedCodes: []
+    adminMode: false, redeemedCodes: [],
+    diff: 'normal'
   };
 
   try {
@@ -5735,6 +5865,7 @@ function initGame() {
       if (p.weaponSkin) game.weaponSkin = p.weaponSkin;
       if (p.ownedWeaponSkins) game.ownedWeaponSkins = p.ownedWeaponSkins;
       if (p.redeemedCodes) game.redeemedCodes = p.redeemedCodes;
+      if (p.diff && DIFFICULTY[p.diff]) game.diff = p.diff;
       if (p.adminMode) game.adminMode = true;
       if (game.ownedWeaponSkins.indexOf('steel') < 0) game.ownedWeaponSkins.push('steel');
       if (p.skin) game.skin = p.skin;
@@ -5773,7 +5904,8 @@ function initGame() {
         weaponSkin: game.weaponSkin,
         ownedWeaponSkins: game.ownedWeaponSkins,
         adminMode: game.adminMode,
-        redeemedCodes: game.redeemedCodes
+        redeemedCodes: game.redeemedCodes,
+        diff: game.diff
       }));
     } catch(e) {}
     if (typeof updateMenuWallet === 'function') updateMenuWallet();
@@ -6733,6 +6865,9 @@ function initGame() {
     if (modeSurvBtn) modeSurvBtn.classList.toggle('active', m !== 'race');
     if (modeRaceBtn) modeRaceBtn.classList.toggle('active', m === 'race');
   }
+  document.querySelectorAll('.diffChip').forEach(function (b) {
+    bindClick(b, function () { setDifficulty(b.dataset.diff); });
+  });
   if (modeSurvBtn) bindClick(modeSurvBtn, function() { setMode('survival'); });
   if (modeRaceBtn) bindClick(modeRaceBtn, function() { setMode('race'); });
 
@@ -7702,6 +7837,7 @@ function initGame() {
   // ===== ИНИЦИАЛИЗАЦИЯ МЕНЮ =====
   adLoad();
   setLoad();
+  setDifficulty(game.diff);
   if (game.adminMode) applyAdminMode(true);
   applySettings();
   syncSettingsUI();
@@ -8393,7 +8529,7 @@ function initGame() {
           en2.fireCooldown = en2.type === 'scout' ? rand(1.9, 2.8) : (en2.type === 'brute' ? rand(3.2, 4.4) : rand(2.5, 3.6));
           var mpos = new THREE.Vector3();
           en2.muzzle.getWorldPosition(mpos);
-          fireEnemyBullet(mpos, _tp.clone().setY(1), en2.type === 'brute' ? 8 : (en2.type === 'scout' ? 3 : 5), en2.type === 'scout' ? 22 : 19);
+          fireEnemyBullet(mpos, _tp.clone().setY(1), Math.round((en2.type === 'brute' ? 8 : (en2.type === 'scout' ? 3 : 5)) * dmgK()), en2.type === 'scout' ? 22 : 19);
           spawnFlash(mpos);
         }
       }
@@ -8438,6 +8574,13 @@ function initGame() {
         boss.mesh.position.z += (bdz/bd) * boss.speed * dt;
       }
       boss.mesh.rotation.y = Math.atan2(bdx, bdz) + Math.PI;
+      if (boss.rings) {
+        for (var ri = 0; ri < boss.rings.length; ri++) {
+          boss.rings[ri].rotation.z += dt * (0.7 + ri * 0.5);
+          boss.rings[ri].rotation.y += dt * 0.25;
+        }
+      }
+      if (boss.core) boss.core.scale.setScalar(1 + 0.07 * Math.sin(performance.now() * 0.005));
       // Вторая фаза при 50% HP
       if (boss.phase === 1 && boss.hp < boss.maxHp * 0.5) {
         boss.phase = 2;
@@ -8535,7 +8678,7 @@ function initGame() {
     grassUniform.value.set(tank.position.x, tank.position.z);
     if (NET_ROLE !== 'client') {
     game.waveTimer += dt;
-    var waveLen = Math.max(16, 26 - game.wave * 0.6);
+    var waveLen = Math.max(14, D().waveLen - game.wave * 0.6);
     if (game.waveTimer >= waveLen) {
       game.waveTimer = 0;
       game.wave++;
@@ -8543,15 +8686,18 @@ function initGame() {
       for (var wv = 0; wv < burst; wv++) spawnEnemy();
       AudioEngine.wave();
       // премия за пережитую волну — растёт, чтобы хватало на апгрейды
-      var waveBonus = 15 + game.wave * 8;
+      var waveBonus = Math.round((15 + game.wave * 8) * D().coins);
       game.coins += waveBonus;
       game.score += 200 * game.wave;
       showToast('🌊 ВОЛНА ' + game.wave + ' · +' + waveBonus + ' 🪙');
       if (game.wave % 2 === 0 && game.mode !== 'race') spawnMiniBoss();
-      if (game.wave % 5 === 0 && game.mode !== 'race' && !boss) spawnBoss();
+      if (game.wave % D().bossEvery === 0 && game.mode !== 'race' && !boss) spawnBoss();
       if (game.wave % 3 === 0) {
         spawnPickupAt(new THREE.Vector3(rand(-18, 18), 0, rand(-18, 18)), 'chest');
         showToast('🎁 НА КАРТЕ СУНДУК!');
+      }
+      if (game.wave % D().surge === 0) {
+        showToast('⚠ УСИЛЕНИЕ ВРАГОВ ×' + surgeK().toFixed(2));
       }
       if (game.wave >= 6) showToast('⚠ ВРАГИ СТАЛИ КРЕПЧЕ — ПОРА В МАГАЗИН');
     }
@@ -8562,8 +8708,8 @@ function initGame() {
     game.spawnCooldown -= dt;
     if (game.spawnCooldown <= 0 && enemies.length < aliveCap) {
       game.spawnCooldown = game.mode === 'race'
-        ? Math.max(1.6, rand(3.0, 4.5) - game.distance * 0.0005)
-        : Math.max(0.7, rand(1.7, 3.3) - game.distance * 0.0007);
+        ? Math.max(1.6, rand(3.0, 4.5) - game.distance * 0.0005) * D().spawn
+        : Math.max(0.7, rand(1.7, 3.3) - game.distance * 0.0007) * D().spawn;
       spawnEnemy();
     }
 
