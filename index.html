@@ -1639,8 +1639,8 @@ function initGame() {
   document.getElementById('loadingScreen').classList.add('hidden');
 
   var scene = new THREE.Scene();
-  var camera = new THREE.PerspectiveCamera(55, window.innerWidth/window.innerHeight, 0.5, 200);
-  camera.position.set(0, 22, 22);
+  var camera = new THREE.PerspectiveCamera(55, window.innerWidth/window.innerHeight, 0.5, 340);
+  camera.position.set(0, 12, 30);
   camera.lookAt(0, 0, 0);
 
   var renderer;
@@ -1802,7 +1802,7 @@ function initGame() {
     function prep(cv) {
       var t = new THREE.CanvasTexture(cv);
       t.wrapS = t.wrapT = THREE.RepeatWrapping;
-      t.repeat.set(8, 8);
+      t.repeat.set(16, 16);
       t.anisotropy = 2;
       return t;
     }
@@ -1827,7 +1827,7 @@ function initGame() {
   fillLight.position.set(15, 10, 15); scene.add(fillLight);
 
   // Земля — пересоздаётся при смене локации
-  var groundSize = 170;
+  var groundSize = 340;
   var groundGeo, ground, groundMat, gridHelper, groundTex = null;
   var groundGeoOrig = new THREE.PlaneGeometry(groundSize, groundSize, 40, 40);
   var gpos = groundGeoOrig.attributes.position;
@@ -1856,7 +1856,7 @@ function initGame() {
     ground.rotation.x = -Math.PI/2;
     ground.receiveShadow = true;
     scene.add(ground);
-    gridHelper = new THREE.GridHelper(groundSize, 85, L.gridColor, L.gridColor2);
+    gridHelper = new THREE.GridHelper(groundSize, 170, L.gridColor, L.gridColor2);
     gridHelper.position.y = 0.02;
     gridHelper.material.opacity = 0.14;
     gridHelper.material.transparent = true;
@@ -1929,77 +1929,119 @@ function initGame() {
     trees.length = 0;
   }
 
-  // ===== ПАНОРАМА: далёкий фон по кругу =====
-  var panoramaMesh = null;
+  // ===== ПАНОРАМА: далёкий фон по кругу + «земля до горизонта» =====
+  var panoramaGroup = null;
+  function mixCol(a, b, t) {
+    return new THREE.Color(a).lerp(new THREE.Color(b), t).getStyle();
+  }
   function buildPanorama(loc) {
-    if (panoramaMesh) {
-      backdrop.remove(panoramaMesh);
-      disposeObject(panoramaMesh);
-      panoramaMesh = null;
+    if (panoramaGroup) {
+      backdrop.remove(panoramaGroup);
+      disposeObject(panoramaGroup);
+      panoramaGroup = null;
     }
     var L = LOCATIONS[loc] || LOCATIONS.green;
+    panoramaGroup = new THREE.Group();
+
+
     var cv = document.createElement('canvas');
     cv.width = 2048; cv.height = 512;
     var g = cv.getContext('2d');
 
     var sky = g.createLinearGradient(0, 0, 0, 512);
     sky.addColorStop(0, skinHex(L.bg));
-    sky.addColorStop(0.62, skinHex(L.fog));
+    sky.addColorStop(0.45, mixCol(L.bg, L.fog, 0.5));
+    sky.addColorStop(0.78, skinHex(L.fog));
     sky.addColorStop(1, skinHex(L.fog));
     g.fillStyle = sky; g.fillRect(0, 0, 2048, 512);
 
-    function peaks(baseY, color, count, minH, maxH, step) {
+    function ridge(baseY, color, count, minH, maxH, step, jitter) {
       g.fillStyle = color;
-      for (var i = 0; i < count; i++) {
-        var cx = i * step + Math.random() * step * 0.5;
+      g.beginPath();
+      g.moveTo(-40, 512);
+      g.lineTo(-40, baseY);
+      for (var i = 0; i <= count; i++) {
+        var cx = i * step;
         var h = minH + Math.random() * (maxH - minH);
-        var w = step * (0.9 + Math.random() * 0.7);
-        g.beginPath();
-        g.moveTo(cx - w / 2, baseY);
+        g.lineTo(cx - step * 0.5, baseY);
         g.lineTo(cx, baseY - h);
-        g.lineTo(cx + w / 2, baseY);
-        g.closePath();
-        g.fill();
       }
+      g.lineTo(2088, baseY);
+      g.lineTo(2088, 512);
+      g.closePath();
+      g.fill();
     }
 
     if (loc === 'snow') {
-      peaks(400, '#6f8aa6', 16, 150, 260, 150);
-      peaks(410, '#9fb8cc', 20, 90, 180, 110);
-      peaks(420, '#e8f4ff', 24, 50, 110, 92);
+      var glow = g.createRadialGradient(1400, 300, 10, 1400, 300, 420);
+      glow.addColorStop(0, 'rgba(200,235,255,0.75)');
+      glow.addColorStop(1, 'rgba(200,235,255,0)');
+      g.fillStyle = glow; g.beginPath(); g.arc(1400, 300, 420, 0, 7); g.fill();
+      ridge(470, '#7d9cba', 13, 110, 190, 170);
+      ridge(482, '#a9c6dd', 17, 80, 140, 130);
+      ridge(492, '#d6ecfb', 23, 50, 95, 96);
+      ridge(502, '#ffffff', 30, 20, 55, 74);
     } else if (loc === 'lava') {
-      peaks(410, '#2a0d08', 14, 170, 290, 160);
-      g.globalAlpha = 0.55;
-      peaks(415, '#ff5a1e', 14, 120, 220, 160);
+      ridge(470, '#2c1210', 11, 130, 200, 200);
+      g.globalAlpha = 0.45;
+      ridge(474, '#ff6a24', 11, 100, 170, 200);
       g.globalAlpha = 1;
-      var lava = g.createLinearGradient(0, 400, 0, 512);
-      lava.addColorStop(0, 'rgba(255,120,30,0.85)');
-      lava.addColorStop(1, 'rgba(120,20,0,0.9)');
-      g.fillStyle = lava; g.fillRect(0, 420, 2048, 92);
+      var lg = g.createLinearGradient(0, 470, 0, 512);
+      lg.addColorStop(0, 'rgba(255,140,40,0.95)');
+      lg.addColorStop(1, 'rgba(120,20,0,1)');
+      g.fillStyle = lg; g.fillRect(0, 470, 2048, 42);
+      for (var lv = 0; lv < 26; lv++) {
+        g.fillStyle = 'rgba(255,' + (120 + Math.random() * 90 | 0) + ',20,0.75)';
+        g.fillRect(Math.random() * 2048, 430 + Math.random() * 40, 3 + Math.random() * 5, 2 + Math.random() * 3);
+      }
     } else if (loc === 'desert') {
-      var sun = g.createRadialGradient(1500, 210, 20, 1500, 210, 190);
-      sun.addColorStop(0, 'rgba(255,230,150,1)');
-      sun.addColorStop(1, 'rgba(255,180,80,0)');
-      g.fillStyle = sun; g.beginPath(); g.arc(1500, 210, 190, 0, 7); g.fill();
-      peaks(400, '#8a6a44', 12, 120, 220, 190);
-      peaks(415, '#b08a5a', 16, 60, 130, 140);
+      var sun = g.createRadialGradient(1520, 250, 15, 1520, 250, 260);
+      sun.addColorStop(0, 'rgba(255,245,200,1)');
+      sun.addColorStop(0.35, 'rgba(255,200,110,0.85)');
+      sun.addColorStop(1, 'rgba(255,170,60,0)');
+      g.fillStyle = sun; g.beginPath(); g.arc(1520, 250, 260, 0, 7); g.fill();
+      ridge(470, '#a97b4e', 9, 90, 150, 240);
+      ridge(482, '#c69a6a', 13, 55, 100, 165);
+      g.fillStyle = '#d8b183';
+      g.beginPath();
+      g.moveTo(0, 512);
+      for (var dx = 0; dx <= 2048; dx += 32) {
+        g.lineTo(dx, 486 + Math.sin(dx * 0.004) * 14 + Math.sin(dx * 0.011) * 7);
+      }
+      g.lineTo(2048, 512);
+      g.closePath(); g.fill();
     } else {
-      peaks(400, '#123a2e', 16, 140, 250, 145);
-      peaks(412, '#1d5a44', 20, 80, 160, 115);
-      peaks(424, '#2a7a5c', 26, 40, 100, 88);
+      ridge(470, '#2f7a5e', 12, 100, 175, 180);
+      ridge(482, '#3f9070', 17, 65, 125, 130);
+      ridge(492, '#54a884', 23, 40, 85, 96);
+      ridge(502, '#74c39c', 30, 18, 50, 74);
+      for (var hb = 0; hb < 90; hb++) {
+        g.fillStyle = 'rgba(120,255,190,0.5)';
+        g.fillRect(Math.random() * 2048, 470 + Math.random() * 30, 2, 2);
+      }
     }
+
+    // дымка у горизонта — мягкий переход в туман
+    var haze = g.createLinearGradient(0, 380, 0, 512);
+    haze.addColorStop(0, 'rgba(0,0,0,0)');
+    haze.addColorStop(1, skinHex(L.fog));
+    g.globalAlpha = 0.55;
+    g.fillStyle = haze; g.fillRect(0, 380, 2048, 132);
+    g.globalAlpha = 1;
 
     var tex = new THREE.CanvasTexture(cv);
     tex.wrapS = THREE.RepeatWrapping;
     tex.minFilter = THREE.LinearFilter;
-    var geo = new THREE.CylinderGeometry(100, 100, 92, 48, 1, true);
-    var mat = new THREE.MeshBasicMaterial({
-      map: tex, side: THREE.BackSide, fog: false, depthWrite: false, toneMapped: false
-    });
-    panoramaMesh = new THREE.Mesh(geo, mat);
-    panoramaMesh.position.y = 36;
-    panoramaMesh.renderOrder = -1;
-    backdrop.add(panoramaMesh);
+    tex.needsUpdate = true;
+    var cyl = new THREE.Mesh(
+      new THREE.CylinderGeometry(170, 170, 130, 72, 1, true),
+      new THREE.MeshBasicMaterial({ map: tex, side: THREE.BackSide, fog: false, depthWrite: false, toneMapped: false })
+    );
+    cyl.position.y = 65;
+    cyl.renderOrder = 1;   // небо-купол рисуется раньше и с depthWrite:false — панорама должна идти после него
+    panoramaGroup.add(cyl);
+
+    backdrop.add(panoramaGroup);
   }
 
   // ===== ГОРЫ (укрытие от пуль) =====
@@ -2117,6 +2159,34 @@ function initGame() {
     for (var rj = 0; rj < 20; rj++) {
       var rAng = rand(0, Math.PI * 2), rRad = rand(22, 82);
       buildRock(Math.cos(rAng) * rRad, Math.sin(rAng) * rRad, loc);
+    }
+
+    // редкий лес за ареной: мир не выглядит пустым (общие геометрия и материал — дешёво)
+    var outTreeMat = new THREE.MeshStandardMaterial({
+      color: new THREE.Color(L.treeLeafColor).multiplyScalar(1.9),
+      emissive: L.treeLeafColor, emissiveIntensity: 0.9, roughness: 0.95, flatShading: true
+    });
+    var outTreeGeo = new THREE.ConeGeometry(1.7, 5.6, 6, 1);
+    var outRockMat = new THREE.MeshStandardMaterial({
+      color: new THREE.Color(L.groundColor).multiplyScalar(1.5), emissive: L.groundColor,
+      emissiveIntensity: 0.6, roughness: 0.95, flatShading: true
+    });
+    var outRockGeo = new THREE.DodecahedronGeometry(1.5, 0);
+    for (var ot = 0; ot < 22; ot++) {
+      var oa = rand(0, Math.PI * 2), orr = rand(92, 150);
+      var om = new THREE.Mesh(outTreeGeo, outTreeMat);
+      om.position.set(Math.cos(oa) * orr, 2.8, Math.sin(oa) * orr);
+      om.scale.setScalar(rand(0.8, 1.8));
+      om.rotation.y = rand(0, 3);
+      backdrop.add(om);
+    }
+    for (var orc = 0; orc < 14; orc++) {
+      var ra2 = rand(0, Math.PI * 2), rr2 = rand(90, 148);
+      var rm2 = new THREE.Mesh(outRockGeo, outRockMat);
+      rm2.position.set(Math.cos(ra2) * rr2, 0.7, Math.sin(ra2) * rr2);
+      rm2.scale.set(rand(0.7, 1.6), rand(0.5, 1.1), rand(0.7, 1.6));
+      rm2.rotation.y = rand(0, 3);
+      backdrop.add(rm2);
     }
 
     spawnHazards(loc);
@@ -2472,59 +2542,12 @@ function initGame() {
   }
 
   function buildDesert(accent) {
-    var rockMat = new THREE.MeshStandardMaterial({ color: 0x9a6535, roughness: 0.95, metalness: 0.05, flatShading: true });
-    var capMat = new THREE.MeshStandardMaterial({ color: 0x9c6733, roughness: 0.9, flatShading: true });
-    for (var i = 0; i < 12; i++) {
-      var a = (i / 12) * Math.PI * 2 + 0.2;
-      var r = 92 + (i % 4) * 7;
-      var h = 6 + (i % 5) * 2.6;
-      var w = 4 + (i % 3) * 2.4;
-      var m = new THREE.Mesh(new THREE.CylinderGeometry(w * 0.55, w * 0.85, h, 6, 1), rockMat);
-      m.position.set(Math.cos(a) * r, h / 2, Math.sin(a) * r);
-      m.rotation.y = i * 0.7;
-      backdrop.add(m);
-      var cap = new THREE.Mesh(new THREE.CylinderGeometry(w * 0.58, w * 0.56, 0.8, 6, 1), capMat);
-      cap.position.set(m.position.x, h + 0.3, m.position.z);
-      backdrop.add(cap);
-    }
-    var ruinMat = new THREE.MeshStandardMaterial({ color: 0x5a3a1e, roughness: 0.9, flatShading: true });
-    for (var j = 0; j < 8; j++) {
-      var ra = (j / 8) * Math.PI * 2 + 0.9;
-      var rr = 47 + (j % 3) * 4;
-      var rh = 4 + (j % 4) * 2.2;
-      var col = new THREE.Mesh(new THREE.BoxGeometry(1.6, rh, 1.6), ruinMat);
-      col.position.set(Math.cos(ra) * rr, rh / 2, Math.sin(ra) * rr);
-      col.rotation.z = (j % 3 - 1) * 0.08;
-      backdrop.add(col);
-      var vein = new THREE.Mesh(
-        new THREE.BoxGeometry(0.16, rh * 0.8, 0.16),
-        new THREE.MeshBasicMaterial({ color: accent, transparent: true, opacity: 0.85, fog: false })
-      );
-      vein.position.set(col.position.x, rh * 0.45, col.position.z + 0.85);
-      backdrop.add(vein);
-      enableGlow(vein);
-      pylons.push({ mat: vein.material, base: accent, phase: 0.8 });
-    }
+    // камни и руины-столбы убраны: даль рисует панорама, арена чистая
     for (var d = 0; d < 16; d++) addRiser(0xffcc77, 0.5, 44 + (d % 5) * 5, 0.6, 9, 0.7 + (d % 3) * 0.4, 0.4);
   }
 
   function buildSnow(accent) {
-    var mtnMat = new THREE.MeshStandardMaterial({ color: 0x0a1626, roughness: 0.85, metalness: 0.1, flatShading: true });
-    var snowCapMat = new THREE.MeshStandardMaterial({ color: 0x9fc6e8, roughness: 0.55, emissive: 0x5aa8ff, emissiveIntensity: 0.75, flatShading: true });
-    for (var i = 0; i < 9; i++) {
-      var a = (i / 9) * Math.PI * 2 + 0.4;
-      var r = 92 + (i % 4) * 7;
-      var h = 16 + (i % 5) * 5;
-      var w = 10 + (i % 3) * 5;
-      var mtn = new THREE.Mesh(new THREE.CylinderGeometry(0.6, w, h, 5, 1), mtnMat);
-      mtn.position.set(Math.cos(a) * r, h / 2, Math.sin(a) * r);
-      mtn.rotation.y = i * 0.9;
-      backdrop.add(mtn);
-      var cap = new THREE.Mesh(new THREE.CylinderGeometry(0.55, w * 0.34, h * 0.3, 5, 1), snowCapMat);
-      cap.position.set(mtn.position.x, h - h * 0.15, mtn.position.z);
-      cap.rotation.y = i * 0.9;
-      backdrop.add(cap);
-    }
+    // горы-силуэты убраны: даль рисует панорама
     // Полярное сияние — полосы в небе, медленно крутятся
     for (var au = 0; au < 3; au++) {
       var amat = new THREE.MeshBasicMaterial({
@@ -5331,7 +5354,7 @@ function initGame() {
     tank.position.set(0, 0, 0);
     tank.rotation.set(0, 0, 0);
     turret.rotation.y = 0;
-    camera.position.set(0, 22, 22);
+    camera.position.set(0, 12, 30);
 
     bombCountEl.textContent = game.bombs;
     bombBtn.classList.toggle('disabled', game.bombs <= 0);
@@ -6521,9 +6544,9 @@ function initGame() {
 
     // ===== КАМЕРА =====
     camera.position.x += (tank.position.x - camera.position.x) * dt * 3;
-    camera.position.y += (17.5 - camera.position.y) * dt * 3;
-    camera.position.z += ((tank.position.z + 21.5) - camera.position.z) * dt * 3;
-    camera.lookAt(tank.position.x, 1, tank.position.z);
+    camera.position.y += (12 - camera.position.y) * dt * 3;
+    camera.position.z += ((tank.position.z + 30) - camera.position.z) * dt * 3;
+    camera.lookAt(tank.position.x, 2.4, tank.position.z);
 
     game.distance += dt;
     game.score += dt * 10;

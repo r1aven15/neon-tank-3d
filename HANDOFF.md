@@ -3,7 +3,7 @@
 > Этот файл — «сохранёнка» проекта. Открой новый чат, прикрепи/процитируй его (или дай агенту путь/ссылку),
 > и работа продолжится с того же места без потери контекста.
 
-**Актуально на:** 2026-11-29 · **Версия:** v2.3 · **versionCode:** 15
+**Актуально на:** 2026-11-29 · **Версия:** v2.4 · **versionCode:** 16
 
 ---
 
@@ -16,7 +16,7 @@
 Прочитай HANDOFF.md в корне репозитория r1aven15/neon-tank-3d (и AGENTS.md, если есть локально).
 Локально файл игры: /workspace/project/super3dtank.html (6197 строк).
 Деплой-копия: /workspace/.pages-repo (это git-клон r1aven15/neon-tank-3d, ветка main = GitHub Pages).
-Текущая версия v2.3. Дальше делаем: <что нужно>.
+Текущая версия v2.4. Дальше делаем: <что нужно>.
 Правила: правки через python-heredoc rep(old,new), после каждой — node --check по <script>,
 тест в headless chromium через window.__t, APK собирать android/build_apk.sh, потом Pages + Release.
 ```
@@ -43,7 +43,7 @@ mkdir -p dist && cp neon-tank-3d.apk dist/
 | Игра (альтернативный путь) | https://r1aven15.github.io/neon-tank-3d/game.html |
 | APK (прямая ссылка) | https://r1aven15.github.io/neon-tank-3d/neon-tank-3d.apk |
 | Репозиторий | https://github.com/r1aven15/neon-tank-3d |
-| Releases | https://github.com/r1aven15/neon-tank-3d/releases (последний — v2.3) |
+| Releases | https://github.com/r1aven15/neon-tank-3d/releases (последний — v2.4) |
 | Three.js | r128, подключён локально (`three.min.js` рядом) + CDN fallback |
 
 ---
@@ -209,7 +209,9 @@ pip install playwright          # браузер не нужен, берём /us
 
 - **v2.3** — панорама-цилиндр (`buildPanorama`, canvas 2048×512, радиус 100), убраны обелиски (`pylons`) и высотки green (`buildCitySkyline` не вызывается), силуэты desert/snow/lava отодвинуты на 92+, задание вынесено в `#rightPanel` справа, алмазный магазин (`DIA_UPGRADES`, `DIA_BOOSTS`, `game.diaUp`, `game.boosts`, `dmgBonus()`), звук: `tick()` не догоняет пачкой + бюджет голосов в `live()`.
 
-## 11. Что дальше (бэклог v2.4)
+- **v2.4** — панорама: `renderOrder = 1` (небо-купол рисуется раньше с depthWrite:false и затирал её), радиус 170 / высота 130, земля `groundSize = 340` (grid 170 делений, repeat 16), внешний лес 22+14 объектов с emissive, камера 12/30 (pitch ~19.7°, горизонт в кадре), убраны `buildSnow` горы и `buildDesert` руины.
+
+## 11. Что дальше (бэклог v2.5)
 
 1. Медали за гонку: бронза/серебро/золото по времени + локальная таблица лучших времён.
 2. Второй тип дома: «склад» с 2 сундуками и минами-ловушками внутри.
