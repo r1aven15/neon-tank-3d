@@ -55,7 +55,7 @@
   .panel.red { border-color: #f33; color: #f55; text-shadow: 0 0 6px #f33; box-shadow: 0 0 18px rgba(255,50,50,0.45); }
 
   #locPanel {
-    position: fixed; top: max(62px, calc(env(safe-area-inset-top) + 62px));
+    position: fixed; top: max(104px, calc(env(safe-area-inset-top) + 104px));
     right: 12px; left: auto; transform: none;
     background: rgba(10,15,25,0.7);
     border: 1px solid rgba(255,0,255,0.75);
@@ -69,12 +69,12 @@
     opacity: 0.92; transition: opacity 0.6s;
   }
   @media (max-width: 400px) {
-    #locPanel { font-size: 10px; letter-spacing: 1px; padding: 4px 10px; top: max(58px, calc(env(safe-area-inset-top) + 58px)); }
+    #locPanel { font-size: 10px; letter-spacing: 1px; padding: 4px 10px; top: max(100px, calc(env(safe-area-inset-top) + 100px)); }
   }
 
   #rightPanel {
     position: fixed; right: 12px;
-    top: max(100px, calc(env(safe-area-inset-top) + 100px));
+    top: max(142px, calc(env(safe-area-inset-top) + 142px));
     z-index: 11; display: flex; flex-direction: column;
     align-items: flex-end; gap: 6px; pointer-events: none;
   }
@@ -732,6 +732,102 @@
     display: none; pointer-events: none; white-space: nowrap;
   }
   .panel.pink { border-color: #f0f; color: #f7f; text-shadow: 0 0 6px #f0f; box-shadow: 0 0 18px rgba(255,0,255,0.4); }
+
+  /* ===== ГЛАВНОЕ МЕНЮ ===== */
+  #mainMenu {
+    position: fixed; inset: 0; z-index: 100;
+    background: radial-gradient(circle at 50% 30%, rgba(10,20,50,0.97), rgba(0,0,0,0.99));
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    padding: 20px 16px; gap: 10px; text-align: center; overflow-y: auto;
+    touch-action: pan-y;
+  }
+  #mainMenu.hidden { display: none; }
+  .mmWallet {
+    font-size: 14px; color: #b9ffe9; letter-spacing: 1px; margin-bottom: 2px;
+  }
+  .mmWallet b { color: #fff; }
+  .mmDaily {
+    display: flex; align-items: center; gap: 10px; width: 100%; max-width: 340px;
+    padding: 10px 14px; border-radius: 14px;
+    border: 1px solid rgba(255,200,0,0.45); background: rgba(255,190,0,0.09);
+  }
+  .mmDaily.done { opacity: 0.45; }
+  .mmDailyIcon { font-size: 24px; }
+  .mmDailyText { flex: 1; text-align: left; font-size: 12px; color: #ffe9a8; }
+  .mmDailyText b { display: block; font-size: 13px; color: #ffd166; letter-spacing: 1px; }
+  .mmDaily button {
+    padding: 8px 12px; border-radius: 10px; font-size: 11px; font-weight: 800;
+    border: 1px solid #ffd166; background: rgba(255,209,102,0.18); color: #ffe9a8;
+    font-family: inherit; cursor: pointer;
+  }
+  .mmBtn {
+    width: 100%; max-width: 340px; padding: 14px; border-radius: 14px;
+    border: 1px solid rgba(0,255,220,0.4); background: rgba(0,255,220,0.08);
+    color: #b9ffe9; font-family: inherit; font-size: 15px; font-weight: 800; letter-spacing: 2px;
+    cursor: pointer;
+  }
+  .mmBtn:active { background: rgba(0,255,220,0.22); }
+  .mmBtn.play {
+    border-color: #00ffdd; background: linear-gradient(135deg, #00ffdd, #00a2ff); color: #001018;
+    box-shadow: 0 0 30px rgba(0,255,221,0.35);
+  }
+  .mmRow { display: flex; gap: 10px; width: 100%; max-width: 340px; }
+  .mmRow .mmBtn { flex: 1; padding: 13px 6px; font-size: 12px; letter-spacing: 1px; }
+  .mmBest { font-size: 11px; color: #7fb8c8; letter-spacing: 1px; margin-top: 4px; }
+  .mmBest b { color: #fc0; }
+
+  /* ===== НАСТРОЙКИ ===== */
+  #settingsScreen {
+    position: fixed; inset: 0; z-index: 100;
+    background: radial-gradient(circle at center, rgba(10,15,40,0.97), rgba(0,0,0,0.99));
+    display: flex; flex-direction: column; align-items: center; justify-content: flex-start;
+    padding: 40px 16px 30px; gap: 12px; text-align: center;
+    overflow-y: auto; -webkit-overflow-scrolling: touch;
+  }
+  #settingsScreen.hidden { display: none; }
+  .setRow {
+    display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    width: 100%; max-width: 340px; padding: 10px 14px; border-radius: 12px;
+    background: rgba(255,255,255,0.04); border: 1px solid rgba(0,255,220,0.2);
+    font-size: 13px; color: #cfefff;
+  }
+  .setRow button {
+    padding: 7px 14px; border-radius: 8px; font-family: inherit; font-size: 12px; font-weight: 800;
+    border: 1px solid #0fa; background: rgba(0,255,170,0.12); color: #0fa; cursor: pointer;
+  }
+  .setRow button.off { border-color: #555; color: #777; background: rgba(255,255,255,0.04); }
+  .setRow input[type=range] { width: 130px; accent-color: #00ffdd; }
+  .ver { font-size: 10px; color: #456; letter-spacing: 1px; margin-top: 6px; }
+
+  /* ===== ДЕМО-РЕКЛАМА ===== */
+  #adOverlay {
+    position: fixed; inset: 0; z-index: 400;
+    background: rgba(0,0,0,0.94);
+    display: flex; align-items: center; justify-content: center; padding: 20px;
+  }
+  #adOverlay.hidden { display: none; }
+  .adBox {
+    width: 100%; max-width: 380px; padding: 26px 20px; border-radius: 18px; text-align: center;
+    border: 1px solid rgba(0,255,220,0.35); background: linear-gradient(160deg, #071a22, #04101a);
+  }
+  .adTag {
+    display: inline-block; padding: 3px 10px; border-radius: 20px; font-size: 10px; letter-spacing: 2px;
+    color: #ffd166; border: 1px solid rgba(255,209,102,0.5); margin-bottom: 14px;
+  }
+  .adTitle { font-size: 14px; color: #cfefff; margin-bottom: 18px; letter-spacing: 1px; }
+  .adTimer {
+    font-size: 54px; font-weight: 800; color: #00ffdd; text-shadow: 0 0 30px #00ffdd; line-height: 1;
+  }
+  .adNote { font-size: 11px; color: #7fb8c8; margin-top: 16px; }
+  .adBar { height: 5px; border-radius: 3px; background: rgba(255,255,255,0.12); margin-top: 16px; overflow: hidden; }
+  .adBar i { display: block; height: 100%; width: 0; background: #00ffdd; box-shadow: 0 0 12px #00ffdd; }
+
+  /* ===== кнопки наград ===== */
+  .adBtn {
+    border-color: #ffd166 !important; color: #ffe9a8 !important;
+    background: rgba(255,209,102,0.12) !important;
+  }
+  .diaBtn { border-color: #7de2ff !important; color: #bfefff !important; background: rgba(125,226,255,0.1) !important; }
 </style>
 </head>
 <body>
@@ -797,7 +893,25 @@
   <div id="chestCards"></div>
 </div>
 
-<div id="startScreen">
+<div id="mainMenu">
+  <h1>NEON TANK</h1>
+  <div class="subtitle">3D SURVIVAL SHOOTER</div>
+  <div class="mmWallet">🪙 <b id="mmCoins">0</b> · 💎 <b id="mmDia">0</b></div>
+  <div class="mmDaily" id="mmDaily">
+    <div class="mmDailyIcon">🎁</div>
+    <div class="mmDailyText"><b>БОНУС ДНЯ</b><span id="mmDailySub">+1 💎 просто так</span></div>
+    <button id="mmDailyBtn">ЗАБРАТЬ</button>
+  </div>
+  <button class="mmBtn play" id="mmPlay">▶ ИГРАТЬ</button>
+  <div class="mmRow">
+    <button class="mmBtn" id="mmShop">🛒 МАГАЗИН</button>
+    <button class="mmBtn" id="mmCoopBtn">🤝 КООП</button>
+  </div>
+  <button class="mmBtn" id="mmSettings">⚙ НАСТРОЙКИ</button>
+  <div class="mmBest">ЛУЧШИЙ РЕЗУЛЬТАТ: <b id="mmBest">0</b></div>
+</div>
+
+<div id="startScreen" class="hidden">
   <h1>NEON TANK</h1>
   <div class="subtitle">3D SURVIVAL SHOOTER</div>
   <div style="color:#0ff;font-size:12px;letter-spacing:2px;margin-bottom:10px">ВЫБЕРИ ЛОКАЦИЮ:</div>
@@ -829,6 +943,7 @@
     <button class="modeChip" id="modeRace">🏁 ГОНКА ЗА МОНЕТАМИ</button>
   </div>
   <button class="primary" id="startBtn">START BATTLE</button>
+  <button class="mmBtn" id="startBack" style="max-width:340px;padding:10px;font-size:12px">← В МЕНЮ</button>
   <button class="modeChip" id="coopBtn">🤝 ИГРАТЬ ВДВОЁМ</button>
   <div class="hint">
     <span>Левый джойстик</span> — движение<br>
@@ -836,6 +951,28 @@
     <span>🔥</span> — стрелять, <span>💣</span> — взрыв<br>
     На ПК: <span>WASD</span>, <span>мышь</span>, <span>ЛКМ</span><br>
     Каждые 30 сек — <span>новая волна</span>, каждые 70 сек — <span>босс</span>
+  </div>
+</div>
+
+<div id="settingsScreen" class="hidden">
+  <h2>НАСТРОЙКИ</h2>
+  <div class="setRow"><span>🎵 Музыка</span><button id="setMusicBtn">ВКЛ</button></div>
+  <div class="setRow"><span>🎚 Громкость музыки</span><input type="range" id="setMusVol" min="0" max="100" value="45"></div>
+  <div class="setRow"><span>🔊 Громкость звуков</span><input type="range" id="setSfxVol" min="0" max="100" value="70"></div>
+  <div class="setRow"><span>🌫 Тени</span><button id="setShadowBtn">ВКЛ</button></div>
+  <div class="setRow"><span>🎬 Качество</span><button id="setQualityBtn">ВЫСОКОЕ</button></div>
+  <button class="primary" id="setResetBtn" style="margin-top:8px;border-color:#ff5a78;color:#ffd6dd;background:rgba(255,60,90,0.18);box-shadow:none">СБРОСИТЬ ПРОГРЕСС</button>
+  <button class="primary" id="setBackBtn" style="margin-top:6px">← НАЗАД</button>
+  <div class="ver">NEON TANK 3D · v4.0</div>
+</div>
+
+<div id="adOverlay" class="hidden">
+  <div class="adBox">
+    <div class="adTag">ДЕМО-РЕКЛАМА</div>
+    <div class="adTitle" id="adTitle">Здесь будет настоящий ролик</div>
+    <div class="adTimer" id="adTimer">3</div>
+    <div class="adBar"><i id="adBarFill"></i></div>
+    <div class="adNote">Награда придёт автоматически после просмотра</div>
   </div>
 </div>
 
@@ -860,6 +997,7 @@
     <button class="shopTab" data-tab="tank">TANK</button>
     <button class="shopTab" data-tab="skins">SKINS</button>
     <button class="shopTab" data-tab="mods">MODS</button>
+    <button class="shopTab" data-tab="boosts">БУСТЫ</button>
     <button class="shopTab" data-tab="diamond">💎</button>
   </div>
   <div id="shopGrid"></div>
@@ -886,7 +1024,10 @@
   <div id="starsRow"><span id="star1"></span><span id="star2"></span><span id="star3"></span></div>
   <div id="starsBest">ЛУЧШИЙ РЕЗУЛЬТАТ: 0 / 3</div>
   <div id="recordTag" style="display:none;color:#fc0;font-weight:800;letter-spacing:3px;margin-top:12px;text-shadow:0 0 18px #fc0">⭐ NEW RECORD ⭐</div>
-  <button class="primary" id="reviveBtn" style="margin-top:16px;display:none">▶ ПРОДОЛЖИТЬ · 60 🪙</button>
+  <button class="primary adBtn" id="reviveAdBtn" style="margin-top:16px;display:none">▶ ПРОДОЛЖИТЬ · РЕКЛАМА</button>
+  <button class="primary diaBtn" id="reviveDiaBtn" style="margin-top:10px;display:none">💎 2 · ПРОДОЛЖИТЬ</button>
+  <button class="primary" id="reviveBtn" style="margin-top:10px;display:none">▶ ПРОДОЛЖИТЬ · 60 🪙</button>
+  <button class="primary adBtn" id="x2CoinsBtn" style="margin-top:10px;display:none">▶ ×2 МОНЕТЫ ЗА ЗАБЕГ</button>
   <button class="primary" id="continueBtn2" style="margin-top:20px">OPEN SHOP →</button>
 </div>
 
@@ -910,6 +1051,7 @@ var AudioEngine = (function() {
   var playing = false, timer = null, nextTime = 0, step = 0, bar = 0;
   var BPM = 112, intensity = 1, bossMode = false, tension = false;
   var musicVol = 0.9;
+  var sfxVol = 0.7;
   var stepDur = 60 / BPM / 4;
   var TICK = 25, LOOKAHEAD = 0.15;
   var noiseBuf = null;
@@ -974,7 +1116,7 @@ var AudioEngine = (function() {
       bassBus = ctx.createGain(); bassBus.gain.value = 1.0;
       bassBus.connect(musicBus);
 
-      sfxBus = ctx.createGain(); sfxBus.gain.value = 1.0;
+      sfxBus = ctx.createGain(); sfxBus.gain.value = sfxVol;
       sfxBus.connect(master);
 
       reverb = ctx.createConvolver();
@@ -1627,6 +1769,7 @@ var AudioEngine = (function() {
 
   return {
     setMusicVolume: function (v) { musicVol = v; if (musicBus) musicBus.gain.value = v; },
+    setSfxVolume: function (v) { sfxVol = Math.max(0, Math.min(1.5, v)); if (sfxBus) sfxBus.gain.value = sfxVol; },
     start: start, stop: stop, toggle: toggle,
     isOn: function() { return playing; },
     fire: fire, explosion: explosion, wood: wood, pickup: pickup,
@@ -2958,6 +3101,246 @@ function initGame() {
 
   netUI();
 
+
+  // ===================== РЕКЛАМА (демо) + МЕНЮ + НАСТРОЙКИ =====================
+  var AD = {
+    DEMO: true,          // false = подключён настоящий SDK (см. AdService.show)
+    busy: false,
+    watched: 0,
+    day: '', diaToday: 0, diaTs: 0, dailyDone: false,
+    x2Run: false
+  };
+  var AD_DIA_MAX = 3;
+  var AD_DIA_CD = 10 * 60 * 1000;
+
+  function adDayKey() {
+    var d = new Date();
+    return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate();
+  }
+
+  function adLoad() {
+    try {
+      var p = JSON.parse(localStorage.getItem('nt3d_ads') || '{}');
+      AD.watched = p.watched || 0;
+      AD.dailyDone = !!p.dailyDone;
+      AD.diaToday = p.diaToday || 0;
+      AD.diaTs = p.diaTs || 0;
+      AD.day = p.day || '';
+    } catch (e) {}
+    if (AD.day !== adDayKey()) {
+      AD.day = adDayKey();
+      AD.diaToday = 0; AD.diaTs = 0; AD.dailyDone = false;
+      adSave();
+    }
+  }
+
+  function adSave() {
+    try {
+      localStorage.setItem('nt3d_ads', JSON.stringify({
+        day: AD.day, diaToday: AD.diaToday, diaTs: AD.diaTs,
+        dailyDone: AD.dailyDone, watched: AD.watched
+      }));
+    } catch (e) {}
+  }
+
+  function adDiaLeft() { return Math.max(0, AD_DIA_MAX - AD.diaToday); }
+  function adDiaWait() {
+    var w = AD_DIA_CD - (Date.now() - AD.diaTs);
+    return w > 0 ? Math.ceil(w / 60000) : 0;
+  }
+
+  // Единая точка показа рекламы. Позже здесь подключается нативный SDK:
+  //   if (window.AndroidAds) { window.AndroidAds.showRewarded(kind); return; }
+  function adShow(title, onReward) {
+    if (AD.busy) return;
+    var ov = document.getElementById('adOverlay');
+    var tEl = document.getElementById('adTimer');
+    var fill = document.getElementById('adBarFill');
+    var titleEl = document.getElementById('adTitle');
+    if (!ov || !tEl) { onReward(true); return; }
+    AD.busy = true;
+    if (titleEl) titleEl.textContent = title || 'Здесь будет настоящий ролик';
+    ov.classList.remove('hidden');
+    var wasPlaying = (game.state === 'playing');
+    if (wasPlaying) game.state = 'adpause';
+    var dur = 3000, t0 = performance.now();
+    var iv = setInterval(function () {
+      var k = Math.min(1, (performance.now() - t0) / dur);
+      tEl.textContent = String(Math.max(1, Math.ceil((1 - k) * 3)));
+      if (fill) fill.style.width = (k * 100) + '%';
+      if (k >= 1) {
+        clearInterval(iv);
+        ov.classList.add('hidden');
+        AD.busy = false;
+        AD.watched++;
+        adSave();
+        try { AudioEngine.chestPick(); } catch (e) {}
+        if (wasPlaying && game.state === 'adpause') { game.state = 'playing'; game.lastTime = 0; }
+        onReward(true);
+      }
+    }, 50);
+  }
+
+  // ---------- награды ----------
+  function rewardDiamonds(n) {
+    game.diamonds += n;
+    if (typeof diaEl !== 'undefined' && diaEl) diaEl.textContent = game.diamonds;
+    saveProgress();
+    updateMenuWallet();
+    showToast('💎 +' + n + ' АЛМАЗА!');
+  }
+
+  function adForDiamonds() {
+    if (AD.diaToday >= AD_DIA_MAX) { showToast('📻 На сегодня лимит: 3 алмаза'); return; }
+    var wait = adDiaWait();
+    if (wait > 0) { showToast('⏳ Следующая через ' + wait + ' мин'); return; }
+    adShow('+2 💎 за просмотр', function () {
+      AD.diaToday++;
+      AD.diaTs = Date.now();
+      adSave();
+      rewardDiamonds(2);
+    });
+  }
+
+  function claimDaily(withAd) {
+    if (AD.dailyDone) return;
+    if (withAd) {
+      adShow('×2 БОНУС ДНЯ', function () {
+        AD.dailyDone = true;
+        adSave();
+        rewardDiamonds(2);
+        updateDailyCard();
+      });
+    } else {
+      AD.dailyDone = true;
+      adSave();
+      rewardDiamonds(1);
+      updateDailyCard();
+    }
+  }
+
+  function updateDailyCard() {
+    var card = document.getElementById('mmDaily');
+    var btn = document.getElementById('mmDailyBtn');
+    var adBtn = document.getElementById('mmDailyAdBtn');
+    var sub = document.getElementById('mmDailySub');
+    if (!card) return;
+    card.classList.toggle('done', AD.dailyDone);
+    if (AD.dailyDone) {
+      if (sub) sub.textContent = 'Забрано сегодня. Приходи завтра!';
+      if (btn) btn.style.display = 'none';
+      if (adBtn) adBtn.style.display = 'none';
+    } else {
+      if (sub) sub.textContent = '+1 💎 просто так · или ×2 за рекламу';
+      if (btn) { btn.style.display = ''; btn.textContent = '+1 💎'; }
+      if (adBtn) { adBtn.style.display = ''; adBtn.textContent = '▶ ×2'; }
+    }
+  }
+
+  // ---------- экраны ----------
+  var SCREENS = ['mainMenu', 'startScreen', 'shop', 'settingsScreen', 'deathScreen', 'pauseScreen'];
+  function showScreen(id) {
+    SCREENS.forEach(function (k) {
+      var el = document.getElementById(k);
+      if (el) el.classList.toggle('hidden', k !== id);
+    });
+    if (id === 'mainMenu') updateMenuWallet();
+  }
+
+  function updateMenuWallet() {
+    var c = document.getElementById('mmCoins');
+    var d = document.getElementById('mmDia');
+    var b = document.getElementById('mmBest');
+    if (c) c.textContent = game.totalCoins;
+    if (d) d.textContent = game.diamonds;
+    if (b) b.textContent = game.bestScore;
+    updateDailyCard();
+  }
+
+  var shopFromMenu = false;
+  function openShopFromMenu() {
+    shopFromMenu = true;
+    game.state = 'shop';
+    renderShop();
+    showScreen('shop');
+  }
+
+  // ---------- настройки ----------
+  var SETTINGS = { music: true, musVol: 45, sfxVol: 70, shadows: true, quality: 'high' };
+  function setLoad() {
+    try {
+      var p = JSON.parse(localStorage.getItem('nt3d_settings') || '{}');
+      if (typeof p.music === 'boolean') SETTINGS.music = p.music;
+      if (typeof p.musVol === 'number') SETTINGS.musVol = p.musVol;
+      if (typeof p.sfxVol === 'number') SETTINGS.sfxVol = p.sfxVol;
+      if (typeof p.shadows === 'boolean') SETTINGS.shadows = p.shadows;
+      if (p.quality) SETTINGS.quality = p.quality;
+    } catch (e) {}
+  }
+  function setSave() {
+    try { localStorage.setItem('nt3d_settings', JSON.stringify(SETTINGS)); } catch (e) {}
+  }
+  function applySettings() {
+    try { MusicPlayer.setEnabled(SETTINGS.music); } catch (e) {}
+    try { if (MusicPlayer.setVolume) MusicPlayer.setVolume(SETTINGS.musVol / 100); } catch (e) {}
+    try { if (AudioEngine.setSfxVolume) AudioEngine.setSfxVolume(SETTINGS.sfxVol / 100); } catch (e) {}
+    try {
+      renderer.shadowMap.enabled = SETTINGS.shadows;
+      scene.traverse(function (o) {
+        if (o.material) {
+          if (Array.isArray(o.material)) o.material.forEach(function (m) { m.needsUpdate = true; });
+          else o.material.needsUpdate = true;
+        }
+      });
+    } catch (e) {}
+    try {
+      renderer.setPixelRatio(SETTINGS.quality === 'high' ? Math.min(window.devicePixelRatio || 1, 2) : 1);
+    } catch (e) {}
+  }
+  function syncSettingsUI() {
+    var mb = document.getElementById('setMusicBtn');
+    var sb = document.getElementById('setShadowBtn');
+    var qb = document.getElementById('setQualityBtn');
+    var mv = document.getElementById('setMusVol');
+    var sv = document.getElementById('setSfxVol');
+    if (mb) { mb.textContent = SETTINGS.music ? 'ВКЛ' : 'ВЫКЛ'; mb.classList.toggle('off', !SETTINGS.music); }
+    if (sb) { sb.textContent = SETTINGS.shadows ? 'ВКЛ' : 'ВЫКЛ'; sb.classList.toggle('off', !SETTINGS.shadows); }
+    if (qb) qb.textContent = SETTINGS.quality === 'high' ? 'ВЫСОКОЕ' : 'БЫСТРОЕ';
+    if (mv) mv.value = SETTINGS.musVol;
+    if (sv) sv.value = SETTINGS.sfxVol;
+  }
+
+  // ---------- оживление / ×2 монеты ----------
+  function reviveForAd() {
+    if (game.reviveUsed) return;
+    adShow('Продолжение боя', function () { revivePlayer(true); showToast('▶ Ты снова в бою!'); });
+  }
+
+  function reviveForDiamonds() {
+    if (game.reviveUsed || game.diamonds < 2) { showToast('💎 Не хватает алмазов'); return; }
+    game.diamonds -= 2;
+    if (typeof diaEl !== 'undefined' && diaEl) diaEl.textContent = game.diamonds;
+    saveProgress();
+    revivePlayer(true);
+    showToast('💎 −2 · Ты снова в бою!');
+  }
+
+  function x2RunCoins() {
+    if (AD.x2Run) return;
+    adShow('×2 монеты за забег', function () {
+      AD.x2Run = true;
+      var extra = game.coins;
+      game.coins += extra;
+      game.totalCoins += extra;
+      var fc = document.getElementById('finalCoins');
+      if (fc) fc.textContent = game.coins;
+      var b = document.getElementById('x2CoinsBtn');
+      if (b) b.style.display = 'none';
+      saveProgress();
+      showToast('🪙 +' + extra + ' монет!');
+    });
+  }
+
   var MusicPlayer = (function () {
     var files = {
       green: 'music/green.mp3', snow: 'music/snow.mp3', desert: 'music/desert.mp3',
@@ -3081,6 +3464,11 @@ function initGame() {
         if (typeof AudioEngine !== 'undefined' && AudioEngine.setMusicVolume) {
           AudioEngine.setMusicVolume(working ? 0 : 0.9);
         }
+      },
+      setVolume: function (v) {
+        volume = Math.max(0, Math.min(1, v));
+        if (radio && radioOn) radio.volume = enabled ? volume : 0;
+        if (cur) cur.volume = enabled ? volume : 0;
       },
       isEnabled: function () { return enabled; },
       isRadio: function () { return radioOn; },
@@ -3939,6 +4327,17 @@ function initGame() {
     trackMat.color.setHex(sk.track);
     wheelMat.color.setHex(sk.wheel);
     barrelMat.color.setHex(sk.barrel);
+    if (typeof game !== 'undefined') {
+      game.skinAnim = sk.anim ? {
+        type: sk.anim,
+        speed: sk.speed || 0.22,
+        op: sk.opacity || 1
+      } : null;
+      if (!sk.anim) {
+        hullMat.emissiveIntensity = 1;
+        turretMat.emissiveIntensity = 1;
+      }
+    }
     if (typeof game !== 'undefined' && game.paint) {
       hullMat.color.setHex(game.paint);
       turretMat.color.setHex(game.paint);
@@ -5178,7 +5577,12 @@ function initGame() {
     mission: null,
     missionIndex: 0,
     mods: { split: false, pierce: false, blast: false, frost: false },
-    ownedMods: []
+    ownedMods: [],
+    pendingBoosts: {},
+    adSkins: {},
+    weaponSkin: 'steel',
+    ownedWeaponSkins: ['steel'],
+    dmgBoostTime: 0, rateBoostTime: 0, tempWeapon: null
   };
 
   try {
@@ -5209,6 +5613,10 @@ function initGame() {
       if (p.ownedWeapons) game.ownedWeapons = p.ownedWeapons;
       if (p.ownedArmor) game.ownedArmor = p.ownedArmor;
       if (p.ownedSkins) game.ownedSkins = p.ownedSkins;
+      if (p.adSkins) game.adSkins = p.adSkins;
+      if (p.weaponSkin) game.weaponSkin = p.weaponSkin;
+      if (p.ownedWeaponSkins) game.ownedWeaponSkins = p.ownedWeaponSkins;
+      if (game.ownedWeaponSkins.indexOf('steel') < 0) game.ownedWeaponSkins.push('steel');
       if (p.skin) game.skin = p.skin;
       if (game.ownedSkins.indexOf('classic') < 0) game.ownedSkins.push('classic');
       if (p.ownedMods) {
@@ -5239,13 +5647,18 @@ function initGame() {
         ownedArmor: game.ownedArmor,
         skin: game.skin,
         ownedSkins: game.ownedSkins,
-        ownedMods: game.ownedMods
+        ownedMods: game.ownedMods,
+        pendingBoosts: game.pendingBoosts,
+        adSkins: game.adSkins,
+        weaponSkin: game.weaponSkin,
+        ownedWeaponSkins: game.ownedWeaponSkins
       }));
     } catch(e) {}
+    if (typeof updateMenuWallet === 'function') updateMenuWallet();
   }
 
 
-  // ===== ПОД-МИССИИ =====
+  // ===== ПОД-МИССИИ ====
   var missionPanel = document.getElementById('missionPanel');
   var missionTextEl = document.getElementById('missionText');
   var missionFillEl = document.getElementById('missionFill');
@@ -5396,7 +5809,28 @@ function initGame() {
     { key: 'ghost',   name: 'GHOST',    desc: 'Полупрозрачный призрак',  cost: 10, currency: 'diamonds', pattern: 'noise',   hull: 0x9fd8ff, turret: 0xd6f0ff, sensor: 0x66ffff, track: 0x334455, wheel: 0x8899aa, barrel: 0x556677, metal: 0.3, rough: 0.25, opacity: 0.42 },
     { key: 'frost',   name: 'FROST',    desc: 'Ледяной камуфляж',        cost: 4, currency: 'diamonds', pattern: 'camo',    hull: 0xbfe8ff, turret: 0xffffff, sensor: 0x00e5ff, track: 0x2a3a48, wheel: 0x9fb8cc, barrel: 0x6a8aa0, metal: 0.4, rough: 0.3 },
     { key: 'neon',    name: 'NEON PULSE', desc: 'Неон и сталь',          cost: 14, currency: 'diamonds', pattern: 'digital', hull: 0x101a2a, turret: 0x1a2a44, sensor: 0x00ffea, track: 0x0a0f16, wheel: 0x24364e, barrel: 0x0e1622, metal: 0.8, rough: 0.2 },
-    { key: 'mythic',  name: 'MYTHIC',   desc: 'Только из сундука в доме', cost: 0, chest: true, pattern: 'hex', hull: 0x8a2be2, turret: 0xff00ff, sensor: 0x00ffaa, track: 0x1a0a24, wheel: 0x4a2a6a, barrel: 0x2a0a3a, metal: 0.9, rough: 0.2 }
+    { key: 'mythic',  name: 'MYTHIC',   desc: 'Только из сундука в доме', cost: 0, chest: true, pattern: 'hex', hull: 0x8a2be2, turret: 0xff00ff, sensor: 0x00ffaa, track: 0x1a0a24, wheel: 0x4a2a6a, barrel: 0x2a0a3a, metal: 0.9, rough: 0.2 },
+    // ===== АНИМИРОВАННЫЕ СКИНЫ v4.0 =====
+    { key: 'aquawave',  name: 'AQUAWAVE',   desc: 'Волна идёт по корпусу',    cost: 8,  currency: 'diamonds', pattern: 'band', hull: 0x04283a, turret: 0x0a5a7a, sensor: 0x00ffe1, track: 0x021018, wheel: 0x0a4055, barrel: 0x031a26, metal: 0.7,  rough: 0.25, anim: 'scroll', speed: 0.28 },
+    { key: 'plasmaflow', name: 'PLASMA FLOW', desc: 'Плазма течёт по броне',  cost: 10, currency: 'diamonds', pattern: 'band', hull: 0x2a0a3a, turret: 0x5a1a7a, sensor: 0xff44ff, track: 0x14051c, wheel: 0x3a1050, barrel: 0x1a0630, metal: 0.75, rough: 0.22, anim: 'scroll', speed: 0.34 },
+    { key: 'lavaflow',  name: 'LAVA FLOW',  desc: 'Лава по броне',           cost: 10, currency: 'diamonds', pattern: 'band', hull: 0x2a0a00, turret: 0x6a1e00, sensor: 0xffaa00, track: 0x140400, wheel: 0x4a1200, barrel: 0x2a0800, metal: 0.6,  rough: 0.35, anim: 'scroll', speed: 0.3 },
+    { key: 'matrix',    name: 'MATRIX',     desc: 'Цифровой дождь',          cost: 9,  currency: 'diamonds', pattern: 'scan', hull: 0x001a00, turret: 0x003300, sensor: 0x00ff44, track: 0x000a00, wheel: 0x002a00, barrel: 0x001200, metal: 0.5,  rough: 0.4, anim: 'scroll', speed: 0.5 },
+    { key: 'scanline',  name: 'SCANLINE',   desc: 'Скан-линии радара',       cost: 7,  currency: 'diamonds', pattern: 'scan', hull: 0x0a1a22, turret: 0x14303c, sensor: 0x66ffcc, track: 0x04100f, wheel: 0x12303a, barrel: 0x081820, metal: 0.7,  rough: 0.28, anim: 'scan', speed: 0.4 },
+    { key: 'hologram',  name: 'HOLOGRAM',   desc: 'Голограмма, мерцает',     cost: 16, currency: 'diamonds', pattern: 'dots', hull: 0x66ffe0, turret: 0xaaffff, sensor: 0xffffff, track: 0x224444, wheel: 0x66aaaa, barrel: 0x337777, metal: 0.2,  rough: 0.1, opacity: 0.38, anim: 'holo' },
+    { key: 'ghostfire', name: 'GHOST FIRE', desc: 'Призрачное пламя',        cost: 12, currency: 'diamonds', pattern: 'bubbles', hull: 0x1a0a2a, turret: 0x3a1a5a, sensor: 0x66ccff, track: 0x0a0414, wheel: 0x2a1040, barrel: 0x12062a, metal: 0.4, rough: 0.3, opacity: 0.6, anim: 'pulse' },
+    { key: 'aurora',    name: 'AURORA',     desc: 'Северное сияние',         cost: 14, currency: 'diamonds', pattern: 'band', hull: 0x052a2a, turret: 0x0a5a4a, sensor: 0x66ffcc, track: 0x021414, wheel: 0x0a4038, barrel: 0x031c1c, metal: 0.65, rough: 0.3, anim: 'scroll', speed: 0.18 },
+    { key: 'heartbeat', name: 'HEARTBEAT',  desc: 'Пульс реактора',          cost: 9,  currency: 'diamonds', pattern: 'dots', hull: 0x2a0010, turret: 0x4a0020, sensor: 0xff2255, track: 0x140008, wheel: 0x3a0018, barrel: 0x1c0008, metal: 0.6,  rough: 0.3, anim: 'pulse' },
+    { key: 'acid',      name: 'ACID BATH',  desc: 'Кислотные пузыри',        cost: 8,  currency: 'diamonds', pattern: 'bubbles', hull: 0x1a2a00, turret: 0x2a4a00, sensor: 0xaaff00, track: 0x0a1400, wheel: 0x1a3000, barrel: 0x0d1a00, metal: 0.55, rough: 0.35, anim: 'scroll', speed: 0.2 },
+    { key: 'tesla',     name: 'TESLA COIL', desc: 'Электрические дуги',      cost: 13, currency: 'diamonds', pattern: 'scan', hull: 0x0a1a3a, turret: 0x1a2a6a, sensor: 0xaaffff, track: 0x040a1a, wheel: 0x142a5a, barrel: 0x081430, metal: 0.8,  rough: 0.2, anim: 'scan', speed: 0.8 },
+    { key: 'magma',     name: 'MAGMA CORE', desc: 'Раскалённое ядро',        cost: 15, currency: 'diamonds', pattern: 'band', hull: 0x2a1000, turret: 0x7a2a00, sensor: 0xff6600, track: 0x140800, wheel: 0x4a1a00, barrel: 0x2a0c00, metal: 0.7,  rough: 0.25, anim: 'pulse' },
+    { key: 'cyberwave', name: 'CYBERWAVE',  desc: 'Ретро-сетка 80-х',        cost: 11, currency: 'diamonds', pattern: 'diag', hull: 0x12042a, turret: 0x2a0a55, sensor: 0xff00cc, track: 0x080214, wheel: 0x1c0640, barrel: 0x0e0320, metal: 0.75, rough: 0.22, anim: 'scroll', speed: 0.22 },
+    { key: 'bubble',    name: 'BUBBLE',     desc: 'Прозрачные пузыри',       cost: 6,  currency: 'diamonds', pattern: 'bubbles', hull: 0x88ddff, turret: 0xccf0ff, sensor: 0xffffff, track: 0x2a4455, wheel: 0x88aabb, barrel: 0x446677, metal: 0.2,  rough: 0.1, opacity: 0.5, anim: 'holo' },
+    { key: 'rainbow',   name: 'RAINBOW',    desc: 'Радужный перелив',        cost: 18, currency: 'diamonds', pattern: 'diag', hull: 0x3a0a2a, turret: 0x0a3a2a, sensor: 0xffe066, track: 0x1a0a14, wheel: 0x2a1a3a, barrel: 0x1a0a20, metal: 0.85, rough: 0.15, anim: 'scroll', speed: 0.4 },
+    { key: 'crystal',   name: 'CRYSTAL',    desc: 'Прозрачный кристалл',     cost: 12, currency: 'diamonds', pattern: 'dots', hull: 0xbfe8ff, turret: 0xe6f7ff, sensor: 0x00ddff, track: 0x2a3a4a, wheel: 0x8fb0c8, barrel: 0x5a7a90, metal: 0.3,  rough: 0.08, opacity: 0.45, anim: 'holo' },
+    { key: 'toxicwave', name: 'TOXIC WAVE', desc: 'Ядовитая волна',          cost: 9,  currency: 'diamonds', pattern: 'band', hull: 0x142a00, turret: 0x2a5a00, sensor: 0xccff00, track: 0x0a1400, wheel: 0x1a3a00, barrel: 0x0d1a00, metal: 0.6,  rough: 0.3, anim: 'scroll', speed: 0.3 },
+    { key: 'starfield', name: 'STARFIELD',  desc: 'Звёздное поле',           cost: 11, currency: 'diamonds', pattern: 'stars', hull: 0x03041a, turret: 0x080c33, sensor: 0xffffff, track: 0x020210, wheel: 0x0a0e2a, barrel: 0x040618, metal: 0.8,  rough: 0.18, anim: 'scroll', speed: 0.12 },
+    { key: 'prism',     name: 'PRISM',      desc: 'Только за рекламу',       cost: 0, adOnly: 5,  pattern: 'diag', hull: 0x0a2a2a, turret: 0x1a4a4a, sensor: 0xff66ff, track: 0x041414, wheel: 0x123a3a, barrel: 0x081c1c, metal: 0.9, rough: 0.12, anim: 'scroll', speed: 0.3 },
+    { key: 'infinity',  name: 'INFINITY',   desc: 'Только за рекламу',       cost: 0, adOnly: 10, pattern: 'band', hull: 0x1a0033, turret: 0x330066, sensor: 0x00ffea, track: 0x0c0018, wheel: 0x22004a, barrel: 0x12002a, metal: 0.85, rough: 0.15, anim: 'pulse' }
   ];
 
   var DIA_UPGRADES = [
@@ -5409,6 +5843,35 @@ function initGame() {
     { key: 'shield', icon: '🛡️', name: 'ЩИТ 20 СЕК',       desc: 'Старт с щитом',        cost: 2 },
     { key: 'chest',  icon: '🎁', name: 'СУНДУК НА СТАРТЕ', desc: 'Сундук рядом с тобой', cost: 4 }
   ];
+
+  var BOOSTERS = [
+    { key: 'dmg3',  icon: '💥', name: '×3 УРОН',        desc: '90 секунд в забеге',      dia: 4 },
+    { key: 'rate2', icon: '⚡', name: '×2 СКОРОСТРЕЛ',  desc: '90 секунд в забеге',      dia: 3 },
+    { key: 'hp75',  icon: '❤️', name: '+75 HP',         desc: 'Броня на весь забег',     dia: 2 },
+    { key: 'laser', icon: '🔱', name: 'ЛАЗЕР НА ЗАБЕГ', desc: 'Оружие на один забег',    dia: 5 }
+  ];
+
+  var WEAPON_SKINS = [
+    { key: 'steel',   name: 'STEEL',   desc: 'Заводская сталь',   cost: 0,    color: 0x333333, emis: 0x000000 },
+    { key: 'wgold',   name: 'GOLD BARREL', desc: 'Золотой ствол', cost: 1200, color: 0xc09214, emis: 0x3a2a00 },
+    { key: 'wcrimson',name: 'CRIMSON', desc: 'Багровый ствол',    cost: 900,  color: 0x8f2733, emis: 0x2a0000 },
+    { key: 'wplasma', name: 'PLASMA',  desc: 'Плазменный ствол',  cost: 5, currency: 'diamonds', color: 0x7a2aff, emis: 0x3a00aa },
+    { key: 'wtoxic',  name: 'TOXIC',   desc: 'Кислотный ствол',   cost: 4, currency: 'diamonds', color: 0x4f7a1c, emis: 0x1a3a00 },
+    { key: 'wprism',  name: 'PRISM',   desc: 'Только за рекламу', cost: 0, adOnly: 3, color: 0xff00cc, emis: 0x550044 }
+  ];
+
+  function applyWeaponSkin() {
+    var sk = WEAPON_SKINS[0];
+    for (var i = 0; i < WEAPON_SKINS.length; i++) if (WEAPON_SKINS[i].key === game.weaponSkin) sk = WEAPON_SKINS[i];
+    barrelMat.color.setHex(sk.color);
+    barrelMat.emissive.setHex(sk.emis);
+    if (sk.emis) barrelMat.emissiveIntensity = 0.8; else barrelMat.emissiveIntensity = 0;
+    buildWeapon(game.weapon);
+    updateMuzzles(game.weapon);
+  }
+
+  function dmgMulK() { return (game.dmgBoostTime > 0) ? 3 : 1; }
+  function dmgTotal(b) { return ((b.damage || 1) + dmgBonus()) * dmgMulK(); }
 
   var MODS_DATA = [
     { key: 'split',  name: 'SPLIT SHOT',  desc: 'Двойной выстрел под углом',      cost: 1200, icon: '⧉' },
@@ -5509,6 +5972,55 @@ function initGame() {
       }
       g.fillStyle = '#000'; g.globalAlpha = 0.16;
       for (i = 0; i < 26; i++) g.fillRect(Math.random() * 128, Math.random() * 128, 8, 8);
+      g.globalAlpha = 1;
+    } else if (kind === 'band') {
+      var gr = g.createLinearGradient(0, 0, 0, 128);
+      gr.addColorStop(0, A); gr.addColorStop(0.42, B); gr.addColorStop(0.52, C);
+      gr.addColorStop(0.62, B); gr.addColorStop(1, A);
+      g.fillStyle = gr; g.fillRect(0, 0, 128, 128);
+      g.fillStyle = C; g.globalAlpha = 0.35; g.fillRect(0, 62, 128, 3); g.globalAlpha = 1;
+    } else if (kind === 'scan') {
+      g.fillStyle = A; g.fillRect(0, 0, 128, 128);
+      for (i = 0; i < 128; i += 6) {
+        g.fillStyle = B; g.globalAlpha = 0.55; g.fillRect(0, i, 128, 2);
+        g.fillStyle = C; g.globalAlpha = 0.9; g.fillRect(0, i + 2, 128, 1);
+      }
+      g.globalAlpha = 1;
+    } else if (kind === 'dots') {
+      g.fillStyle = A; g.fillRect(0, 0, 128, 128);
+      for (i = 0; i < 8; i++) {
+        for (j = 0; j < 8; j++) {
+          g.fillStyle = (i + j) % 2 ? B : C;
+          g.globalAlpha = 0.85;
+          g.beginPath(); g.arc(8 + i * 16, 8 + j * 16, 3.4, 0, Math.PI * 2); g.fill();
+        }
+      }
+      g.globalAlpha = 1;
+    } else if (kind === 'stars') {
+      g.fillStyle = A; g.fillRect(0, 0, 128, 128);
+      for (i = 0; i < 90; i++) {
+        var sr = 0.5 + Math.random() * 1.6;
+        g.fillStyle = Math.random() < 0.6 ? C : B;
+        g.globalAlpha = 0.4 + Math.random() * 0.6;
+        g.beginPath(); g.arc(Math.random() * 128, Math.random() * 128, sr, 0, Math.PI * 2); g.fill();
+      }
+      g.globalAlpha = 1;
+    } else if (kind === 'bubbles') {
+      g.fillStyle = A; g.fillRect(0, 0, 128, 128);
+      for (i = 0; i < 26; i++) {
+        var br = 4 + Math.random() * 12;
+        g.strokeStyle = Math.random() < 0.5 ? B : C;
+        g.globalAlpha = 0.35 + Math.random() * 0.45;
+        g.lineWidth = 1.6;
+        g.beginPath(); g.arc(Math.random() * 128, Math.random() * 128, br, 0, Math.PI * 2); g.stroke();
+      }
+      g.globalAlpha = 1;
+    } else if (kind === 'diag') {
+      g.fillStyle = A; g.fillRect(0, 0, 128, 128);
+      g.strokeStyle = B; g.lineWidth = 9; g.globalAlpha = 0.75;
+      for (i = -160; i < 200; i += 26) { g.beginPath(); g.moveTo(i, 0); g.lineTo(i + 128, 128); g.stroke(); }
+      g.strokeStyle = C; g.lineWidth = 2.5; g.globalAlpha = 0.9;
+      for (i = -160; i < 200; i += 26) { g.beginPath(); g.moveTo(i + 5, 0); g.lineTo(i + 133, 128); g.stroke(); }
       g.globalAlpha = 1;
     } else {
       var grad = g.createLinearGradient(0, 0, 0, 128);
@@ -5839,23 +6351,126 @@ function initGame() {
         }
         shopGrid.appendChild(div);
       });
+    } else if (currentTab === 'boosts') {
+      // реклама за алмазы
+      (function () {
+        var left = adDiaLeft(), wait = adDiaWait();
+        var div = document.createElement('div');
+        div.className = 'upgrade' + (left <= 0 || wait > 0 ? ' locked' : '');
+        div.innerHTML =
+          '<div class="icon">📺</div>' +
+          '<div class="info"><div class="name">+2 💎 ЗА РЕКЛАМУ</div>' +
+          '<div class="desc">Сегодня осталось: ' + left + ' из ' + AD_DIA_MAX + (wait > 0 ? ' · через ' + wait + ' мин' : '') + '</div>' +
+          '<div class="level">БЕСПЛАТНЫЕ АЛМАЗЫ</div></div>' +
+          '<div class="cost">' + (left > 0 && wait === 0 ? '▶ СМОТРЕТЬ' : '—') + '</div>';
+        if (left > 0 && wait === 0) {
+          div.addEventListener('click', function (e) { e.stopPropagation(); adForDiamonds(); });
+        }
+        shopGrid.appendChild(div);
+      })();
+
+      BOOSTERS.forEach(function (b) {
+        var bought = !!game.pendingBoosts[b.key];
+        var div = document.createElement('div');
+        div.className = 'upgrade' + (bought ? ' owned' : '');
+        div.innerHTML =
+          '<div class="icon">' + b.icon + '</div>' +
+          '<div class="info"><div class="name">' + b.name + '</div>' +
+          '<div class="desc">' + b.desc + '</div>' +
+          '<div class="level">' + (bought ? 'КУПЛЕНО · СЛЕДУЮЩИЙ ЗАБЕГ' : 'РАЗОВО, НА ОДИН ЗАБЕГ') + '</div></div>' +
+          '<div class="cost" style="display:flex;flex-direction:column;gap:6px;align-items:flex-end">' +
+          (bought ? '<span>✓</span>' :
+            '<span class="buyDia" style="cursor:pointer;padding:4px 8px;border-radius:8px;border:1px solid #7de2ff;color:#bfefff;background:rgba(125,226,255,.12)">💎 ' + b.dia + '</span>' +
+            '<span class="buyAd" style="cursor:pointer;padding:4px 8px;border-radius:8px;border:1px solid #ffd166;color:#ffe9a8;background:rgba(255,209,102,.12)">▶</span>') +
+          '</div>';
+        if (!bought) {
+          var bd = div.querySelector('.buyDia');
+          var ba = div.querySelector('.buyAd');
+          if (bd) bd.addEventListener('click', function (e) {
+            e.stopPropagation();
+            if (game.diamonds < b.dia) { showToast('💎 Не хватает алмазов'); return; }
+            game.diamonds -= b.dia;
+            game.pendingBoosts[b.key] = true;
+            saveProgress(); renderShop();
+            showToast('✅ ' + b.name + ' на следующий забег');
+          });
+          if (ba) ba.addEventListener('click', function (e) {
+            e.stopPropagation();
+            adShow(b.name + ' · за рекламу', function () {
+              game.pendingBoosts[b.key] = true;
+              saveProgress(); renderShop();
+              showToast('✅ ' + b.name + ' на следующий забег');
+            });
+          });
+        }
+        shopGrid.appendChild(div);
+      });
+
+      WEAPON_SKINS.forEach(function (sk) {
+        var owned = game.ownedWeaponSkins.indexOf(sk.key) >= 0;
+        var equipped = game.weaponSkin === sk.key;
+        var isAd = !!sk.adOnly;
+        var prog = game.adSkins['w:' + sk.key] || 0;
+        var div = document.createElement('div');
+        div.className = 'upgrade' + (equipped ? ' owned' : '');
+        div.innerHTML =
+          '<div class="skinSwatch" style="background:linear-gradient(140deg,#' + ('000000' + sk.color.toString(16)).slice(-6) + ',#222)"></div>' +
+          '<div class="info"><div class="name">🔫 ' + sk.name + (equipped ? ' ✓' : '') + '</div>' +
+          '<div class="desc">' + sk.desc + '</div>' +
+          '<div class="level">' + (owned ? (equipped ? 'ACTIVE' : 'НАЖМИ ЧТОБЫ НАДЕТЬ') : 'СКИН ОРУЖИЯ') + '</div></div>' +
+          '<div class="cost">' + (owned ? (equipped ? 'ACTIVE' : 'EQUIP') : (isAd ? '▶ ' + prog + '/' + sk.adOnly : ((sk.currency === 'diamonds' ? '💎 ' : '🪙 ') + sk.cost))) + '</div>';
+        div.addEventListener('click', function (e) {
+          e.stopPropagation();
+          if (owned) {
+            game.weaponSkin = sk.key;
+            applyWeaponSkin();
+            saveProgress(); renderShop();
+            return;
+          }
+          if (isAd) {
+            adShow('СТВОЛ ' + sk.name + ' · ' + (prog + 1) + '/' + sk.adOnly, function () {
+              var next = (game.adSkins['w:' + sk.key] || 0) + 1;
+              game.adSkins['w:' + sk.key] = next;
+              if (next >= sk.adOnly) {
+                game.ownedWeaponSkins.push(sk.key);
+                game.weaponSkin = sk.key;
+                applyWeaponSkin();
+                showToast('🔫 СТВОЛ ' + sk.name + ' ОТКРЫТ!');
+              } else showToast('🔫 ' + next + ' / ' + sk.adOnly);
+              saveProgress(); renderShop();
+            });
+            return;
+          }
+          var isDia = sk.currency === 'diamonds';
+          var wallet = isDia ? game.diamonds : game.totalCoins;
+          if (wallet < sk.cost) { showToast(isDia ? '💎 Не хватает алмазов' : '🪙 Не хватает монет'); return; }
+          if (isDia) game.diamonds -= sk.cost; else game.totalCoins -= sk.cost;
+          game.ownedWeaponSkins.push(sk.key);
+          game.weaponSkin = sk.key;
+          applyWeaponSkin();
+          saveProgress(); renderShop();
+        });
+        shopGrid.appendChild(div);
+      });
     } else if (currentTab === 'skins') {
       SKINS_DATA.forEach(function(sk) {
         var owned = game.ownedSkins.indexOf(sk.key) >= 0;
         var equipped = game.skin === sk.key;
         var isDia = sk.currency === 'diamonds';
+        var isAd = !!sk.adOnly;
+        var adProg = game.adSkins[sk.key] || 0;
         var wallet = isDia ? game.diamonds : game.totalCoins;
-        var canAfford = !sk.chest && wallet >= sk.cost;
-        var priceTag = sk.chest ? '🎁 СУНДУК' : ((isDia ? '💎 ' : '🪙 ') + sk.cost);
+        var canAfford = !sk.chest && !isAd && wallet >= sk.cost;
+        var priceTag = sk.chest ? '🎁 СУНДУК' : (isAd ? ('▶ ' + adProg + '/' + sk.adOnly) : ((isDia ? '💎 ' : '🪙 ') + sk.cost));
         var div = document.createElement('div');
-        div.className = 'upgrade' + (equipped ? ' owned' : '') + (!owned && !canAfford ? ' locked' : '');
+        div.className = 'upgrade' + (equipped ? ' owned' : '') + (!owned && !canAfford && !isAd ? ' locked' : '');
         var c1 = new THREE.Color(sk.hull).getStyle();
         var c2 = new THREE.Color(sk.turret).getStyle();
         var c3 = new THREE.Color(sk.sensor).getStyle();
         div.innerHTML =
           '<div class="skinSwatch" style="background:linear-gradient(140deg,' + c1 + ' 0%,' + c2 + ' 62%,' + c3 + ' 100%)"></div>' +
           '<div class="info">' +
-            '<div class="name">' + sk.name + (equipped ? ' ✓' : '') + '</div>' +
+            '<div class="name">' + (sk.anim ? '✨ ' : '') + sk.name + (equipped ? ' ✓' : '') + '</div>' +
             '<div class="desc">' + sk.desc + '</div>' +
             '<div class="level">' + (owned ? (equipped ? 'ACTIVE' : 'НАЖМИ ЧТОБЫ НАДЕТЬ') : 'SKIN') + '</div>' +
           '</div>' +
@@ -5869,6 +6484,24 @@ function initGame() {
               saveProgress(); renderShop();
             });
           }
+        } else if (isAd) {
+          div.addEventListener('click', function(e) {
+            e.stopPropagation();
+            var cur = game.adSkins[sk.key] || 0;
+            adShow('СКИН ' + sk.name + ' · ' + (cur + 1) + '/' + sk.adOnly, function () {
+              var next = (game.adSkins[sk.key] || 0) + 1;
+              game.adSkins[sk.key] = next;
+              if (next >= sk.adOnly) {
+                if (game.ownedSkins.indexOf(sk.key) < 0) game.ownedSkins.push(sk.key);
+                game.skin = sk.key;
+                applySkin(sk.key);
+                showToast('🎨 СКИН ' + sk.name + ' ОТКРЫТ!');
+              } else {
+                showToast('🎨 ' + next + ' / ' + sk.adOnly);
+              }
+              saveProgress(); renderShop();
+            });
+          });
         } else if (canAfford) {
           div.addEventListener('click', function(e) {
             e.stopPropagation();
@@ -6502,6 +7135,8 @@ function initGame() {
     // Перестраиваем локацию (свежие деревья и дома)
     buildLocation(game.currentLoc);
 
+    applySkin(game.skin);
+    applyWeaponSkin();
     game.state = 'playing';
     game.distance = 0; game.score = 0; game.kills = 0;
     game.coins = 0;
@@ -6509,6 +7144,19 @@ function initGame() {
     if (game.armor === 'medium') game.maxHp += 50;
     else if (game.armor === 'heavy') game.maxHp += 150;
     game.hp = game.maxHp;
+    game.dmgBoostTime = 0; game.rateBoostTime = 0;
+    var pb = game.pendingBoosts || {};
+    if (pb.hp75) { delete pb.hp75; game.maxHp += 75; game.hp = game.maxHp; showToast('❤️ +75 HP НА ЗАБЕГ!'); }
+    if (pb.dmg3) { delete pb.dmg3; game.dmgBoostTime = 90; showToast('💥 ×3 УРОН НА 90 СЕК!'); }
+    if (pb.rate2) { delete pb.rate2; game.rateBoostTime = 90; showToast('⚡ ×2 СКОРОСТРЕЛ НА 90 СЕК!'); }
+    if (pb.laser) {
+      delete pb.laser;
+      game.savedWeapon = game.weapon;
+      game.weapon = 'laser';
+      game.tempWeapon = 'laser';
+      showToast('🔱 ЛАЗЕР НА ЭТОТ ЗАБЕГ!');
+    }
+    game.pendingBoosts = pb;
     game.bombs = 1 + game.upgrades.bomb;
     game.coinMul = 1;
     if (game.boosts.coins > 0) { game.boosts.coins--; game.coinMul = 2; showToast('🪙 ×2 МОНЕТЫ НА ЗАБЕГ!'); }
@@ -6521,6 +7169,7 @@ function initGame() {
     saveProgress();
     game.raceTime = 0; game.raceCoins = 0; game.raceDone = false; game.raceStage = 1;
     game.reviveUsed = false;
+    AD.x2Run = false;
     game.chapter = 1;
     if (raceBarEl) {
       raceBarEl.style.display = (game.mode === 'race') ? 'block' : 'none';
@@ -6668,7 +7317,7 @@ function initGame() {
     crosshairEl.style.display = 'none';
     locPanel.style.display = 'none';
     pauseBtnEl.classList.remove('show');
-    startEl.classList.remove('hidden');
+    showScreen('mainMenu');
     try { AudioEngine.setIntensity(1); } catch(err) {}
   }
 
@@ -6706,6 +7355,7 @@ function initGame() {
     if (game.state !== 'playing') return;
     game.state = 'dead';
     game.totalCoins += game.coins;
+    if (game.tempWeapon) { game.weapon = game.savedWeapon || 'cannon'; game.tempWeapon = null; }
     saveProgress();
 
     var finalScore = Math.floor(game.score);
@@ -6720,10 +7370,16 @@ function initGame() {
       for (var si = 0; si < 3; si++) starsEls[si].classList.toggle('on', si < stars);
       starsBestEl.textContent = 'ЛУЧШИЙ РЕЗУЛЬТАТ: ' + game.bestStars + ' / 3';
     }
-    if (reviveBtn) {
-      var canRevive = !game.reviveUsed && game.totalCoins >= 60;
-      reviveBtn.style.display = canRevive ? 'block' : 'none';
+    var rAd = document.getElementById('reviveAdBtn');
+    var rDia = document.getElementById('reviveDiaBtn');
+    if (reviveBtn) reviveBtn.style.display = (!game.reviveUsed && game.totalCoins >= 60) ? 'block' : 'none';
+    if (rAd) rAd.style.display = game.reviveUsed ? 'none' : 'block';
+    if (rDia) {
+      rDia.style.display = (!game.reviveUsed && game.diamonds >= 2) ? 'block' : 'none';
+      rDia.textContent = '💎 2 · ПРОДОЛЖИТЬ';
     }
+    var x2b = document.getElementById('x2CoinsBtn');
+    if (x2b) x2b.style.display = (!AD.x2Run && game.coins > 0) ? 'block' : 'none';
     if (raceBarEl) raceBarEl.style.display = 'none';
     removePets();
     document.getElementById('finalScore').textContent = finalScore;
@@ -6764,9 +7420,11 @@ function initGame() {
     }, 1500);
   }
 
-  function revivePlayer() {
-    if (game.reviveUsed || game.totalCoins < 60) return;
-    game.totalCoins -= 60;
+  function revivePlayer(free) {
+    free = (free === true);
+    if (game.reviveUsed) return;
+    if (!free && game.totalCoins < 60) return;
+    if (!free) game.totalCoins -= 60;
     game.reviveUsed = true;
     game.hp = Math.round(game.maxHp * 0.65);
     game.state = 'playing';
@@ -6798,6 +7456,10 @@ function initGame() {
     renderShop();
     deathEl.classList.add('hidden');
     pauseEl.classList.add('hidden');
+    var mm = document.getElementById('mainMenu');
+    var ss = document.getElementById('settingsScreen');
+    if (mm) mm.classList.add('hidden');
+    if (ss) ss.classList.add('hidden');
     shopEl.classList.remove('hidden');
     pauseBtnEl.classList.remove('show');
   }
@@ -6820,6 +7482,9 @@ function initGame() {
     if (shopFromPause) {
       shopFromPause = false;
       resumeGame();
+    } else if (shopFromMenu) {
+      shopFromMenu = false;
+      showScreen('mainMenu');
     } else {
       startGame();
     }
@@ -6837,6 +7502,72 @@ function initGame() {
   bindClick(document.getElementById('pauseShopBtn'), function() { pauseToShop(); });
   bindClick(document.getElementById('pauseMenuBtn'), function() { pauseToMenu(); });
   bindClick(document.getElementById('continueBtn2'), showShop);
+
+  // ===== МЕНЮ =====
+  bindClick(document.getElementById('mmPlay'), function () { showScreen('startScreen'); });
+  bindClick(document.getElementById('startBack'), function () { showScreen('mainMenu'); });
+  bindClick(document.getElementById('mmShop'), openShopFromMenu);
+  bindClick(document.getElementById('mmSettings'), function () { syncSettingsUI(); showScreen('settingsScreen'); });
+  bindClick(document.getElementById('setBackBtn'), function () { showScreen('mainMenu'); });
+  bindClick(document.getElementById('mmCoopBtn'), function () {
+    var cp = document.getElementById('coopPanel');
+    if (cp) { cp.classList.remove('hidden'); if (typeof netUI === 'function') netUI(); }
+  });
+
+  // ===== ЕЖЕДНЕВНЫЙ БОНУС =====
+  bindClick(document.getElementById('mmDailyBtn'), function () { claimDaily(false); });
+  (function () {
+    var card = document.getElementById('mmDaily');
+    if (!card) return;
+    var adBtn = document.createElement('button');
+    adBtn.id = 'mmDailyAdBtn';
+    adBtn.textContent = '▶ ×2';
+    adBtn.style.cssText = 'margin-left:4px;padding:8px 10px;border-radius:10px;font-size:11px;font-weight:800;font-family:inherit;border:1px solid #ffd166;background:rgba(255,209,102,0.18);color:#ffe9a8;cursor:pointer';
+    card.appendChild(adBtn);
+    bindClick(adBtn, function () { claimDaily(true); });
+  })();
+
+  // ===== РЕКЛАМА =====
+  bindClick(document.getElementById('reviveAdBtn'), reviveForAd);
+  bindClick(document.getElementById('reviveDiaBtn'), reviveForDiamonds);
+  bindClick(document.getElementById('x2CoinsBtn'), x2RunCoins);
+
+  // ===== НАСТРОЙКИ =====
+  bindClick(document.getElementById('setMusicBtn'), function () {
+    SETTINGS.music = !SETTINGS.music; setSave(); applySettings(); syncSettingsUI();
+  });
+  bindClick(document.getElementById('setShadowBtn'), function () {
+    SETTINGS.shadows = !SETTINGS.shadows; setSave(); applySettings(); syncSettingsUI();
+  });
+  bindClick(document.getElementById('setQualityBtn'), function () {
+    SETTINGS.quality = SETTINGS.quality === 'high' ? 'fast' : 'high'; setSave(); applySettings(); syncSettingsUI();
+  });
+  (function () {
+    var mv = document.getElementById('setMusVol');
+    var sv = document.getElementById('setSfxVol');
+    if (mv) mv.addEventListener('input', function () {
+      SETTINGS.musVol = parseInt(mv.value, 10) || 0; setSave();
+      try { MusicPlayer.setVolume(SETTINGS.musVol / 100); } catch (e) {}
+    });
+    if (sv) sv.addEventListener('input', function () {
+      SETTINGS.sfxVol = parseInt(sv.value, 10) || 0; setSave();
+      try { AudioEngine.setSfxVolume(SETTINGS.sfxVol / 100); } catch (e) {}
+    });
+  })();
+  bindClick(document.getElementById('setResetBtn'), function () {
+    if (!window.confirm('Сбросить весь прогресс? Монеты, алмазы, скины, оружие — всё пропадёт.')) return;
+    try {
+      ['neonTankSave', 'neonTankBest', 'nt3d_ads', 'nt3d_radio', 'nt3d_settings'].forEach(function (k) { localStorage.removeItem(k); });
+    } catch (e) {}
+    location.reload();
+  });
+
+  // ===== ИНИЦИАЛИЗАЦИЯ МЕНЮ =====
+  adLoad();
+  setLoad();
+  applySettings();
+  syncSettingsUI();
+  updateMenuWallet();
 
   var musicBtn = document.getElementById('musicToggle');
   function updateMusicBtn(on) {
@@ -6893,6 +7624,28 @@ function initGame() {
   var slowWindows = 0, lowQuality = false, fpsGoodWindows = 0;
 
   var bgClock = 0;
+  function updateSkinAnim(dt) {
+    var a = game.skinAnim;
+    if (!a || !hullMat.map) return;
+    var m = hullMat.map;
+    if (a.type === 'scroll') {
+      m.offset.y = (m.offset.y - dt * a.speed) % 1;
+    } else if (a.type === 'scan') {
+      m.offset.y = (m.offset.y - dt * a.speed * 1.6) % 1;
+    } else if (a.type === 'pulse') {
+      var k = 0.5 + 0.5 * Math.sin(animTime * 3.2);
+      hullMat.emissiveIntensity = 0.55 + k * 1.3;
+      turretMat.emissiveIntensity = 0.55 + k * 1.3;
+    } else if (a.type === 'holo') {
+      var k2 = 0.5 + 0.5 * Math.sin(animTime * 5.5);
+      var op = a.op * (0.72 + k2 * 0.38);
+      hullMat.opacity = op;
+      turretMat.opacity = op;
+      hullMat.emissiveIntensity = 0.9 + k2 * 0.9;
+      turretMat.emissiveIntensity = 0.9 + k2 * 0.9;
+    }
+  }
+
   function animate() {
     requestAnimationFrame(animate);
     var now = performance.now();
@@ -6901,6 +7654,7 @@ function initGame() {
     animTime += dt;
 
     if (game.state === 'playing') updateGame(dt);
+    updateSkinAnim(dt);
 
     wheels.forEach(function(w) { w.rotation.x = wheelSpin; });
 
@@ -7186,6 +7940,8 @@ function initGame() {
 
     // ===== СТРЕЛЬБА =====
     game.fireCooldown -= dt;
+    if (game.dmgBoostTime > 0) game.dmgBoostTime -= dt;
+    if (game.rateBoostTime > 0) game.rateBoostTime -= dt;
     var baseFireDelay = 0.35 - game.upgrades.fireRate * 0.05;
     if (game.rapidFire > 0) baseFireDelay *= 0.4;
     if (game.weapon === 'rocket') baseFireDelay = 0.8;
@@ -7196,7 +7952,7 @@ function initGame() {
     if (game.weapon === 'rail') baseFireDelay = 0.7;
     if (fireBtnPressed && game.fireCooldown <= 0) {
       fireBullet();
-      game.fireCooldown = baseFireDelay;
+      game.fireCooldown = baseFireDelay / (game.rateBoostTime > 0 ? 2 : 1);
     }
 
     // ===== ПУЛИ =====
@@ -7214,7 +7970,7 @@ function initGame() {
         var dy = b.mesh.position.y - en.mesh.position.y - 1;
         if (segDist(en.mesh.position.x, en.mesh.position.z, prevX, prevZ, b.mesh.position.x, b.mesh.position.z) < 1.4 && Math.abs(dy) < 1.6) {
           if (b.hitSet && b.hitSet.indexOf(en) >= 0) continue;
-          var pdmg = (b.damage || 1) + dmgBonus();
+          var pdmg = dmgTotal(b);
           if (b.falloff) pdmg = Math.max(1, Math.round(pdmg * Math.max(0.25, 1 - Math.max(0, (b.travel || 0) - 4) / 14)));
           if (NET_ROLE !== 'client') en.hp -= pdmg;
           if (b.fromClient) en.lastHitBy = 'client';
@@ -7222,7 +7978,7 @@ function initGame() {
           showHitMarker();
           if (b.hitSet) b.hitSet.push(en);
           if (b.frost) en.slow = 2.0;
-          if (b.blast) blastDamage(b.mesh.position.clone(), 2.6, (b.damage || 1) + dmgBonus(), en);
+          if (b.blast) blastDamage(b.mesh.position.clone(), 2.6, dmgTotal(b), en);
           if (en.hp <= 0) enemyKilled(en, eni);
           if ((b.pierce || 0) > 0) { b.pierce--; b.life += 0.35; hit = false; }
           else hit = true;
@@ -7237,12 +7993,12 @@ function initGame() {
         var mdy = b.mesh.position.y - mbh.hitY;
         if (segDist(mbh.mesh.position.x, mbh.mesh.position.z, prevX, prevZ, b.mesh.position.x, b.mesh.position.z) < mbh.hitR && Math.abs(mdy) < 2.1) {
           if (b.hitSet && b.hitSet.indexOf(mbh) >= 0) continue;
-          mbh.hp -= (b.damage || 1) + dmgBonus();
+          mbh.hp -= dmgTotal(b);
           spawnExplosion(b.mesh.position.clone(), 0xff88aa, 0.9);
           showHitMarker();
           if (b.hitSet) b.hitSet.push(mbh);
           if (b.frost) mbh.slow = 2.0;
-          if (b.blast) blastDamage(b.mesh.position.clone(), 2.6, (b.damage || 1) + dmgBonus(), null);
+          if (b.blast) blastDamage(b.mesh.position.clone(), 2.6, dmgTotal(b), null);
           if (mbh.hp <= 0) miniBossKilled(mbh, mbi);
           if ((b.pierce || 0) > 0) { b.pierce--; b.life += 0.35; hit = false; }
           else hit = true;
@@ -7256,7 +8012,7 @@ function initGame() {
         var bdx = b.mesh.position.x - boss.mesh.position.x;
         var bdz = b.mesh.position.z - boss.mesh.position.z;
         if (Math.abs(bdx) < 3.8 && Math.abs(bdz) < 4.2 && b.mesh.position.y < 8) {
-          var dmgBoss = (b.damage || 1) + dmgBonus();
+          var dmgBoss = dmgTotal(b);
           if (boss.weak) {
             var cw = boss.weak.getWorldPosition(new THREE.Vector3());
             if (b.mesh.position.distanceTo(cw) < 1.8) {
@@ -7280,7 +8036,7 @@ function initGame() {
         var tdx = b.mesh.position.x - tree.x;
         var tdz = b.mesh.position.z - tree.z;
         if (Math.abs(tdx) < 1.5 * tree.scale && Math.abs(tdz) < 1.5 * tree.scale && b.mesh.position.y < 5 * tree.scale) {
-          tree.hp -= (b.damage || 1) + dmgBonus();
+          tree.hp -= dmgTotal(b);
           spawnExplosion(b.mesh.position.clone(), 0x00ff88, 0.6);
           AudioEngine.wood();
           hit = true;
@@ -7320,7 +8076,7 @@ function initGame() {
         var hdx = b.mesh.position.x - house.x;
         var hdz = b.mesh.position.z - house.z;
         if (Math.abs(hdx) < 2.5 && Math.abs(hdz) < 2.5 && b.mesh.position.y < 5) {
-          house.hp -= (b.damage || 1) + dmgBonus();
+          house.hp -= dmgTotal(b);
           spawnExplosion(b.mesh.position.clone(), 0xffaa00, 0.8);
           AudioEngine.wood();
           hit = true;
@@ -7389,7 +8145,7 @@ function initGame() {
       for (var reni = 0; reni < enemies.length; reni++) {
         var ren = enemies[reni];
         if (r.mesh.position.distanceTo(ren.mesh.position) < 1.8) {
-          ren.hp -= r.damage;
+          ren.hp -= r.damage * dmgMulK();
           spawnExplosion(r.mesh.position.clone(), 0xff6600, 2);
           rhit = true;
           if (ren.hp <= 0) enemyKilled(ren, reni);
@@ -7400,7 +8156,7 @@ function initGame() {
         for (var rmi = 0; rmi < miniBosses.length; rmi++) {
           var rmb = miniBosses[rmi];
           if (r.mesh.position.distanceTo(rmb.mesh.position) < 3) {
-            rmb.hp -= r.damage * 2;
+            rmb.hp -= r.damage * 2 * dmgMulK();
             spawnExplosion(r.mesh.position.clone(), 0xff6688, 2.4);
             rhit = true;
             if (rmb.hp <= 0) miniBossKilled(rmb, rmi);
@@ -7409,7 +8165,7 @@ function initGame() {
         }
       }
       if (!rhit && boss && r.mesh.position.distanceTo(boss.mesh.position) < 4) {
-        hurtBoss(r.damage * 2);
+        hurtBoss(r.damage * 2 * dmgMulK());
         spawnExplosion(r.mesh.position.clone(), 0xff6600, 3);
         rhit = true;
       }
