@@ -3,7 +3,7 @@
 > Этот файл — «сохранёнка» проекта. Открой новый чат, прикрепи/процитируй его (или дай агенту путь/ссылку),
 > и работа продолжится с того же места без потери контекста.
 
-**Актуально на:** 2026-11-29 · **Версия:** v2.5 · **versionCode:** 17
+**Актуально на:** 2026-11-29 · **Версия:** v2.6 · **versionCode:** 18
 
 ---
 
@@ -216,7 +216,10 @@ pip install playwright          # браузер не нужен, берём /us
 - **v2.5b** — `bumpMap` (третья canvas-карта высот, bumpScale 0.55), `buildGrass` (InstancedMesh 520 шт., `mergeCrossPlanes`, MeshBasicMaterial + instanceColor), облака `buildClouds`.
 - Сборка APK: `ANDROID_HOME=/workspace/android-sdk JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64 ./build_apk.sh` (SDK ставится через `cmdline-tools` + `sdkmanager "platforms;android-34" "build-tools;35.0.0"`, нужен пакет `zip`).
 
-## 11. Что дальше (бэклог v2.6)
+- **v2.6** — `updateTracks`/`resetTracks` (InstancedMesh 180, MultiplyBlending, instanceColor-затухание, интерполяция шагов), `grassUniform` + `onBeforeCompile` (приминание травы), `hurtBoss()` (щит босса), `boss.shield/shieldGrid/shieldTime/freezeCd`, `fireEnemyBullet(..., freeze)`, `AudioEngine.setTempo`.
+- Экономика: `ENEMY_TYPES.coins` 5/4/10, элита ×1.6, волна: `waveLen = max(16, 26 - wave*0.6)`, бонус `15 + wave*8`, босс каждые 5 волн, HP врагов `* (1 + dist/100 + wave*0.3)`.
+
+## 11. Что дальше (бэклог v2.7)
 
 1. Медали за гонку: бронза/серебро/золото по времени + локальная таблица лучших времён.
 2. Второй тип дома: «склад» с 2 сундуками и минами-ловушками внутри.

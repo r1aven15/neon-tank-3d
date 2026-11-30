@@ -1560,6 +1560,10 @@ var AudioEngine = (function() {
     hurt: hurt, enemyDeath: enemyDeath, rocket: rocket, bossRoar: bossRoar,
     chestOpen: chestOpen, chestPick: chestPick,
     setIntensity: setIntensity, setBoss: setBoss, setTension: setTension,
+    setTempo: function (bpm) {
+      if (!bpm || bpm === BPM) return;
+      BPM = bpm; stepDur = 60 / BPM / 4;
+    },
     wave: wave, combo: combo, burn: burn, impact: impact,
     rail: rail, pauseSfx: pauseSfx, minePlace: minePlace, freeze: freeze
   };
@@ -2249,7 +2253,107 @@ function initGame() {
   }
 
   // ===== ПОСТРОЙКА ЛОКАЦИИ =====
+  // ===== СЛЕДЫ ГУСЕНИЦ =====
+  var trackMesh = null, trackData = [], trackPtr = 0;
+  var TRACK_MAX = 180, TRACK_LIFE = 7;
+  var lastTrack = new THREE.Vector3(9999, 0, 9999);
+  var _tm = new THREE.Matrix4(), _tv = new THREE.Vector3(), _tq = new THREE.Quaternion();
+  var _ts = new THREE.Vector3(1, 1, 1), _tc = new THREE.Color(), _up = new THREE.Vector3(0, 1, 0);
+
+  function makeTrackTexture() {
+    var S = 64;
+    var cv = document.createElement('canvas'); cv.width = cv.height = S;
+    var g = cv.getContext('2d');
+    g.fillStyle = '#ffffff'; g.fillRect(0, 0, S, S);
+    var gr = g.createLinearGradient(0, 0, S, 0);
+    gr.addColorStop(0, 'rgba(255,255,255,1)');
+    gr.addColorStop(0.05, 'rgba(52,45,38,1)');
+    gr.addColorStop(0.95, 'rgba(52,45,38,1)');
+    gr.addColorStop(1, 'rgba(255,255,255,1)');
+    g.fillStyle = gr;
+    g.fillRect(0, 0, S, S);
+    // поперечные грунтозацепы
+    g.fillStyle = 'rgba(30,26,22,0.55)';
+    for (var i = 0; i < 6; i++) g.fillRect(10, i * 11 + 3, S - 20, 3);
+    var t = new THREE.CanvasTexture(cv);
+    return t;
+  }
+
+  function resetTracks() {
+    if (!trackMesh) {
+      var geo = new THREE.PlaneGeometry(0.85, 2.2);
+      geo.rotateX(-Math.PI / 2);
+      var mat = new THREE.MeshBasicMaterial({
+        map: makeTrackTexture(), transparent: true,
+        blending: THREE.MultiplyBlending, depthWrite: false
+      });
+      trackMesh = new THREE.InstancedMesh(geo, mat, TRACK_MAX);
+      trackMesh.frustumCulled = false;
+      trackMesh.renderOrder = 3;
+      scene.add(trackMesh);
+    }
+    _tm.makeScale(0, 0, 0);
+    _tc.setRGB(1, 1, 1);
+    for (var i = 0; i < TRACK_MAX; i++) {
+      trackMesh.setMatrixAt(i, _tm);
+      trackMesh.setColorAt(i, _tc);
+      trackData[i] = { active: false, age: 0 };
+    }
+    trackMesh.instanceMatrix.needsUpdate = true;
+    if (trackMesh.instanceColor) trackMesh.instanceColor.needsUpdate = true;
+    trackPtr = 0;
+    lastTrack.set(9999, 0, 9999);
+  }
+
+  function updateTracks(dt) {
+    if (!trackMesh) return;
+    var yaw = tank.rotation.y;
+    var fx = Math.sin(yaw), fz = Math.cos(yaw);
+    var dx = tank.position.x - lastTrack.x, dz = tank.position.z - lastTrack.z;
+    var dirty = false;
+    if (dx * dx + dz * dz > 0.12) {
+      var ox = lastTrack.x, oz = lastTrack.z;
+      lastTrack.set(tank.position.x, 0, tank.position.z);
+      var rx = Math.cos(yaw), rz = -Math.sin(yaw);
+      // на медленных устройствах кадр длиннее шага — добиваем отрезок несколькими пятнами
+      var steps = Math.min(8, Math.max(1, Math.round(Math.sqrt(dx * dx + dz * dz) / 0.7)));
+      for (var st = 1; st <= steps; st++) {
+        var px = ox + dx * (st / steps), pz = oz + dz * (st / steps);
+        for (var side = -1; side <= 1; side += 2) {
+          var idx = trackPtr % TRACK_MAX;
+          trackPtr++;
+          trackData[idx].active = true;
+          trackData[idx].age = 0;
+          _tv.set(px - fx * 1.05 + rx * 0.95 * side, 0.05, pz - fz * 1.05 + rz * 0.95 * side);
+          _tq.setFromAxisAngle(_up, yaw);
+          _tm.compose(_tv, _tq, _ts);
+          trackMesh.setMatrixAt(idx, _tm);
+        }
+      }
+      trackMesh.instanceMatrix.needsUpdate = true;
+    }
+    for (var k = 0; k < TRACK_MAX; k++) {
+      var td = trackData[k];
+      if (!td.active) continue;
+      td.age += dt;
+      var f = td.age / TRACK_LIFE;
+      if (f >= 1) {
+        td.active = false;
+        _tm.makeScale(0, 0, 0);
+        trackMesh.setMatrixAt(k, _tm);
+        trackMesh.instanceMatrix.needsUpdate = true;
+      } else {
+        var c = 0.3 + 0.7 * f;
+        _tc.setRGB(c, c, c);
+        trackMesh.setColorAt(k, _tc);
+        dirty = true;
+      }
+    }
+    if (dirty && trackMesh.instanceColor) trackMesh.instanceColor.needsUpdate = true;
+  }
+
   var grassTex = null;
+  var grassUniform = { value: new THREE.Vector2(0, 0) };
   function makeGrassTexture() {
     if (grassTex) return grassTex;
     var W = 128, H = 128;
@@ -2304,6 +2408,19 @@ function initGame() {
       map: makeGrassTexture(), alphaTest: 0.45, side: THREE.DoubleSide,
       color: new THREE.Color(tint).multiplyScalar(0.85), fog: true
     });
+    // трава приминается вокруг танка — сдвиг считается на GPU, без затрат на CPU
+    mat.onBeforeCompile = function (sh) {
+      sh.uniforms.uTankPos = grassUniform;
+      sh.vertexShader = sh.vertexShader
+        .replace('#include <common>', '#include <common>\nuniform vec2 uTankPos;')
+        .replace('#include <begin_vertex>', '#include <begin_vertex>\n' +
+          '#ifdef USE_INSTANCING\n' +
+          '  vec2 ipT = vec2(instanceMatrix[3][0], instanceMatrix[3][2]);\n' +
+          '  float kT = clamp(1.0 - distance(ipT, uTankPos) / 3.4, 0.0, 1.0);\n' +
+          '  transformed.xz *= (1.0 - 0.8 * kT);\n' +
+          '  transformed.y *= (1.0 - 0.55 * kT);\n' +
+          '#endif\n');
+    };
     var COUNT = 520;
     var mesh = new THREE.InstancedMesh(geo, mat, COUNT);
     mesh.frustumCulled = false;
@@ -2373,6 +2490,10 @@ function initGame() {
     buildPanorama(loc);
     buildClouds(loc === 'lava' ? 0xff8855 : (loc === 'snow' ? 0xdfefff : 0xffffff), 8, 26, 52);
     buildGrass(loc);
+    resetTracks();
+    // у каждой локации свой темп: спокойный снег → злой вулкан
+    var tempos = { green: 112, snow: 100, desert: 122, lava: 138 };
+    if (typeof AudioEngine !== 'undefined' && AudioEngine.setTempo) AudioEngine.setTempo(tempos[loc] || 112);
     hemiLight.color.setHex(L.hemiSky);
     hemiLight.groundColor.setHex(L.hemiGround);
     dirLight.color.setHex(L.sunColor);
@@ -3248,7 +3369,7 @@ function initGame() {
         if (e2.hp <= 0) enemyKilled(e2, bi2);
       }
     }
-    if (boss && boss.mesh.position.distanceTo(pos) < radius + 2.5) boss.hp -= Math.max(1, Math.round(dmg * 0.7));
+    if (boss && boss.mesh.position.distanceTo(pos) < radius + 2.5) hurtBoss(Math.max(1, Math.round(dmg * 0.7)));
     for (var mi2 = miniBosses.length - 1; mi2 >= 0; mi2--) {
       var mb2 = miniBosses[mi2];
       if (mb2.mesh.position.distanceTo(pos) < radius + 1.5) {
@@ -3372,7 +3493,7 @@ function initGame() {
         }
       }
       if (boss && segDist(boss.mesh.position.x, boss.mesh.position.z, rOrigin.x, rOrigin.z, rEndX, rEndZ) < 4) {
-        boss.hp -= dmgR * 2;
+        hurtBoss(dmgR * 2);
         bossFill.style.width = Math.max(0, boss.hp / boss.maxHp * 100) + '%';
         rHit = true;
       }
@@ -3405,9 +3526,9 @@ function initGame() {
   // ===== ВРАГИ =====
   var enemies = [];
   var ENEMY_TYPES = {
-    grunt: { hp: 2, speed: 2.6, scale: 1.0, coins: 3, score: 100, color: 0x8b2a2a },
-    scout: { hp: 1, speed: 4.6, scale: 0.7, coins: 2, score: 70, color: 0x1a8a6a },
-    brute: { hp: 7, speed: 1.6, scale: 1.5, coins: 6, score: 260, color: 0xa05a1a },
+    grunt: { hp: 2, speed: 2.6, scale: 1.0, coins: 5, score: 100, color: 0x8b2a2a },
+    scout: { hp: 1, speed: 4.6, scale: 0.7, coins: 4, score: 70, color: 0x1a8a6a },
+    brute: { hp: 7, speed: 1.6, scale: 1.5, coins: 10, score: 260, color: 0xa05a1a },
     thief: { hp: 3, speed: 6.4, scale: 0.9, coins: 0, score: 60, color: 0xffcc00 }
   };
 
@@ -3509,7 +3630,7 @@ function initGame() {
     group.scale.setScalar(base.scale * (elite ? 1.15 : 1));
     scene.add(group);
 
-    var hp = Math.max(3, Math.round(base.hp * 4 * (1 + game.distance / 100 + game.wave * 0.15)));
+    var hp = Math.max(3, Math.round(base.hp * 4 * (1 + game.distance / 100 + game.wave * 0.3)));
     if (elite) hp = Math.round(hp * 3);
     enemies.push({
       mesh: group, type: type, elite: elite,
@@ -3543,8 +3664,9 @@ function initGame() {
     spawnDebris(pos, 0x8b2a2a, en.type === 'brute' ? 10 : 5, 0.35);
     AudioEngine.enemyDeath();
     // Часть награды сразу, остальное — монетами на земле
-    game.coins += Math.max(1, Math.ceil(en.coins * comboMultiplier() / 3));
-    for (var d = 0; d < en.coins; d++) spawnPickupAt(en.mesh.position.clone(), 'coin');
+    var reward = Math.max(1, Math.round(en.coins * comboMultiplier() * (en.elite ? 1.6 : 1)));
+    game.coins += Math.ceil(reward * 0.6);
+    for (var d = 0; d < Math.min(3, Math.max(1, Math.round(reward * 0.4))); d++) spawnPickupAt(en.mesh.position.clone(), 'coin');
     scene.remove(en.mesh);
     disposeObject(en.mesh);
     var realIdx = enemies.indexOf(en);
@@ -3956,6 +4078,23 @@ function initGame() {
       group.add(spike);
     }
 
+    // энергетический щит — включается на время, в это время босс неуязвим
+    var shieldMesh = new THREE.Mesh(
+      new THREE.SphereGeometry(6.2, 20, 14),
+      new THREE.MeshBasicMaterial({ color: 0x55ddff, transparent: true, opacity: 0.42, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending })
+    );
+    shieldMesh.position.y = 2.2;
+    shieldMesh.visible = false;
+    group.add(shieldMesh);
+    // сетка поверх — видно, что щит «энергетический»
+    var shieldGrid = new THREE.Mesh(
+      new THREE.SphereGeometry(6.3, 14, 9),
+      new THREE.MeshBasicMaterial({ color: 0x99eeff, wireframe: true, transparent: true, opacity: 0.35, depthWrite: false, blending: THREE.AdditiveBlending })
+    );
+    shieldGrid.position.y = 2.2;
+    shieldGrid.visible = false;
+    group.add(shieldGrid);
+
     group.position.set(x, 0, z);
     scene.add(group);
 
@@ -3969,7 +4108,12 @@ function initGame() {
       core: core,
       weak: weak,
       phase: 1,
-      lvl: lvl
+      lvl: lvl,
+      shield: shieldMesh,
+      shieldGrid: shieldGrid,
+      shieldTime: 0,
+      shieldCd: 12,
+      freezeCd: 7
     };
     AudioEngine.bossRoar();
     bossFill.style.width = '100%';
@@ -3978,17 +4122,33 @@ function initGame() {
     showToast('⚠ BOSS LVL ' + lvl);
   }
 
+  function hurtBoss(amount) {
+    if (!boss) return;
+    if (boss.shieldTime > 0) {
+      if (!boss.shieldHitShown) {
+        boss.shieldHitShown = true;
+        AudioEngine.impact();
+        showToast('🛡 ЩИТ БОССА ДЕРЖИТ УДАР');
+      }
+      return;
+    }
+    boss.hp -= amount;
+  }
+
   // ===== ВРАЖЕСКИЕ ПУЛИ =====
   var enemyBullets = [];
   var enemyBulletMat = new THREE.MeshStandardMaterial({
     color: 0xff4400, emissive: 0xff2200, emissiveIntensity: 3
   }); enemyBulletMat.__shared = true;
-  function fireEnemyBullet(pos, targetPos, dmg, speed) {
-    var b = new THREE.Mesh(bulletGeo, enemyBulletMat);
+  var freezeBulletMat = new THREE.MeshStandardMaterial({
+    color: 0x66ddff, emissive: 0x33ccff, emissiveIntensity: 3.4
+  }); freezeBulletMat.__shared = true;
+  function fireEnemyBullet(pos, targetPos, dmg, speed, freeze) {
+    var b = new THREE.Mesh(bulletGeo, freeze ? freezeBulletMat : enemyBulletMat);
     b.position.copy(pos);
     var dir = new THREE.Vector3().subVectors(targetPos, pos).normalize();
     scene.add(enableGlow(b));
-    enemyBullets.push({ mesh: b, dir: dir, speed: speed || 25, life: 3, damage: dmg || 7 });
+    enemyBullets.push({ mesh: b, dir: dir, speed: speed || 25, life: 3, damage: dmg || 7, freeze: !!freeze });
   }
   // Веер врагов (count=3 обычный, count=4 вторая фаза = 9 пуль)
   function fireBossSpread(pos, targetPos, count) {
@@ -5289,7 +5449,7 @@ function initGame() {
     });
 
     if (boss) {
-      boss.hp -= 20;
+      hurtBoss(20);
       spawnExplosion(boss.mesh.position.clone().setY(2), 0xff0000, 5);
       bossFill.style.width = Math.max(0, boss.hp / boss.maxHp * 100) + '%';
     }
@@ -6280,7 +6440,7 @@ function initGame() {
               AudioEngine.combo(6);
             }
           }
-          boss.hp -= dmgBoss;
+          hurtBoss(dmgBoss);
           spawnExplosion(b.mesh.position.clone(), 0xffaa00, 0.8);
           showHitMarker();
           hit = true;
@@ -6424,7 +6584,7 @@ function initGame() {
         }
       }
       if (!rhit && boss && r.mesh.position.distanceTo(boss.mesh.position) < 4) {
-        boss.hp -= r.damage * 2;
+        hurtBoss(r.damage * 2);
         spawnExplosion(r.mesh.position.clone(), 0xff6600, 3);
         rhit = true;
       }
@@ -6568,6 +6728,32 @@ function initGame() {
         showToast('🔥 BOSS PHASE 2');
         shakeTime = 0.5;
       }
+      // Щит: включается на 3 сек, в это время урон не проходит
+      boss.shieldCd -= dt;
+      if (boss.shieldTime > 0) {
+        boss.shieldTime -= dt;
+        boss.shield.visible = true;
+        boss.shieldGrid.visible = true;
+        boss.shield.material.opacity = 0.16 + 0.1 * Math.sin(performance.now() * 0.012);
+        if (boss.shieldTime <= 0) {
+          boss.shield.visible = false;
+          boss.shieldGrid.visible = false;
+          boss.shieldCd = boss.phase === 2 ? 9 : 13;
+          showToast('🛡 ЩИТ ПАЛ — ОГОНЬ!');
+        }
+      } else if (boss.shieldCd <= 0) {
+        boss.shieldTime = 3;
+        boss.shieldHitShown = false;
+        AudioEngine.wave();
+        showToast('🛡 БОСС ВКЛЮЧИЛ ЩИТ');
+      }
+      // Замораживающий выстрел — замедляет танк на 2 секунды
+      boss.freezeCd -= dt;
+      if (boss.freezeCd <= 0) {
+        boss.freezeCd = boss.phase === 2 ? 6 : 9;
+        fireEnemyBullet(boss.mesh.position.clone().setY(4), tank.position.clone().setY(1), 4, 15, true);
+        AudioEngine.impact();
+      }
       // Стрельба веером
       boss.fireCooldown -= dt;
       if (boss.fireCooldown <= 0) {
@@ -6624,21 +6810,28 @@ function initGame() {
     }
 
     // Волны каждые 30 секунд
+    updateTracks(dt);
+    grassUniform.value.set(tank.position.x, tank.position.z);
     game.waveTimer += dt;
-    if (game.waveTimer >= 30) {
+    var waveLen = Math.max(16, 26 - game.wave * 0.6);
+    if (game.waveTimer >= waveLen) {
       game.waveTimer = 0;
       game.wave++;
-      var burst = Math.min(8, 2 + Math.floor(game.wave / 2));
+      var burst = Math.min(10, 2 + Math.floor(game.wave / 2));
       for (var wv = 0; wv < burst; wv++) spawnEnemy();
       AudioEngine.wave();
-      showToast('🌊 WAVE ' + game.wave);
-      // каждая чётная волна — мини-босс
+      // премия за пережитую волну — растёт, чтобы хватало на апгрейды
+      var waveBonus = 15 + game.wave * 8;
+      game.coins += waveBonus;
+      game.score += 200 * game.wave;
+      showToast('🌊 ВОЛНА ' + game.wave + ' · +' + waveBonus + ' 🪙');
       if (game.wave % 2 === 0 && game.mode !== 'race') spawnMiniBoss();
-      // каждая 3-я волна — сундук с призом
+      if (game.wave % 5 === 0 && game.mode !== 'race' && !boss) spawnBoss();
       if (game.wave % 3 === 0) {
         spawnPickupAt(new THREE.Vector3(rand(-18, 18), 0, rand(-18, 18)), 'chest');
         showToast('🎁 НА КАРТЕ СУНДУК!');
       }
+      if (game.wave >= 6) showToast('⚠ ВРАГИ СТАЛИ КРЕПЧЕ — ПОРА В МАГАЗИН');
     }
 
     // Спавн врагов
@@ -6669,6 +6862,12 @@ function initGame() {
         if (game.shieldTime > 0) spawnExplosion(eb.mesh.position.clone(), 0x00aaff, 1.5);
         scene.remove(eb.mesh);
         enemyBullets.splice(ebi, 1);
+        if (game.shieldTime <= 0 && eb.freeze) {
+          game.freezeTimer = 2.2;
+          showToast('❄ ЗАМОРОЖЕН!');
+          AudioEngine.impact();
+          spawnExplosion(eb.mesh.position.clone(), 0x66ddff, 1.6);
+        }
         if (game.shieldTime <= 0 && hurtPlayer(eb.damage || 10)) return;
         continue;
       }
