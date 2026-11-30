@@ -2577,13 +2577,27 @@ function initGame() {
         if (loc === curLoc) return;
         curLoc = loc;
         var a = get(loc);
-        if (cur && cur !== a) fade(cur, 0, 800);
+        var old = cur;
         cur = a;
-        if (!a) return;
+        // старый трек глушим быстро и останавливаем — иначе две разные тональности наезжают
+        if (old && old !== a) {
+          fade(old, 0, 220);
+          (function (o) {
+            setTimeout(function () {
+              if (cur !== o) { try { o.pause(); o.currentTime = 0; } catch (e) {} }
+            }, 260);
+          })(old);
+        }
+        if (!a) {
+          if (typeof AudioEngine !== 'undefined' && AudioEngine.setMusicVolume) AudioEngine.setMusicVolume(0.9);
+          return;
+        }
+        if (typeof AudioEngine !== 'undefined' && AudioEngine.setMusicVolume) AudioEngine.setMusicVolume(0);
         try { a.currentTime = 0; } catch (e) {}
+        a.volume = 0;
         var p = a.play();
         if (p && p.catch) p.catch(function () {});
-        fade(a, enabled ? volume : 0, 1200);
+        fade(a, enabled ? volume : 0, 500);
       },
       setEnabled: function (on) {
         enabled = !!on;
