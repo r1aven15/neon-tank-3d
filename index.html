@@ -72,8 +72,14 @@
     #locPanel { font-size: 10px; letter-spacing: 1px; padding: 4px 10px; top: max(58px, calc(env(safe-area-inset-top) + 58px)); }
   }
 
+  #rightPanel {
+    position: fixed; right: 12px;
+    top: max(100px, calc(env(safe-area-inset-top) + 100px));
+    z-index: 11; display: flex; flex-direction: column;
+    align-items: flex-end; gap: 6px; pointer-events: none;
+  }
   #missionPanel {
-    width: 200px; padding: 4px 8px 5px;
+    width: 200px; padding: 4px 8px 5px; text-align: right;
     background: rgba(0,0,0,0.55); border: 1px solid rgba(255,204,0,0.75);
     border-radius: 9px; box-shadow: 0 0 12px rgba(255,204,0,0.25);
     font-size: 10px; font-weight: 700; color: #ffd84d; letter-spacing: 0.3px;
@@ -700,13 +706,16 @@
     <div class="panel pink"><span class="label">💎</span><span class="value" id="diaValue">0</span></div>
   </div>
   <div id="hpBar" style="display:none"><div id="hpFill"></div><span id="hpText">HP 100 / 100</span></div>
+  <div id="modsRow" style="display:none"></div>
+  <div id="raceBar">🏁 ЭТАП 1/3 · 0/15</div>
+</div>
+<div id="rightPanel">
   <div id="missionPanel" style="display:none">
     <span id="missionText">🎯 ЗАДАНИЕ</span>
     <div id="missionBar"><div id="missionFill"></div></div>
   </div>
-  <div id="modsRow" style="display:none"></div>
-  <div id="raceBar">🏁 ЭТАП 1/3 · 0/15</div>
 </div>
+
 <div id="bossBar" style="display:none">
   <div id="bossFill"></div>
   <div id="bossLabel">BOSS</div>
@@ -782,12 +791,13 @@
 
 <div id="shop" class="hidden">
   <h2>SHOP</h2>
-  <div class="shopCoins">🪙 <span id="shopCoins">0</span> COINS</div>
+  <div class="shopCoins">🪙 <span id="shopCoins">0</span> · 💎 <span id="shopDia">0</span></div>
   <div class="shopTabs">
     <button class="shopTab active" data-tab="upgrades">UPGRADES</button>
     <button class="shopTab" data-tab="tank">TANK</button>
     <button class="shopTab" data-tab="skins">SKINS</button>
     <button class="shopTab" data-tab="mods">MODS</button>
+    <button class="shopTab" data-tab="diamond">💎</button>
   </div>
   <div id="shopGrid"></div>
   <button class="primary" id="continueBtn">CONTINUE →</button>
@@ -920,10 +930,15 @@ var AudioEngine = (function() {
     } catch (e) {}
   }
 
+  var voiceBudget = 0, voiceWindow = 0;
   function live() {
     if (!ctx) init();
     if (!ctx) return false;
     if (ctx.state === 'suspended') ctx.resume().catch(function() {});
+    var now = ctx.currentTime;
+    if (now > voiceWindow) { voiceWindow = now + 0.5; voiceBudget = 0; }
+    voiceBudget++;
+    if (voiceBudget > 60) return false;   // защита от перегруза: максимум ~120 голосов/сек
     return true;
   }
 
@@ -1167,7 +1182,13 @@ var AudioEngine = (function() {
 
   function tick() {
     if (!ctx) return;
-    while (nextTime < ctx.currentTime + LOOKAHEAD) {
+    // телефон «уснул»/лаг: не догоняем пачкой нот — это давало скрип и треск
+    if (nextTime < ctx.currentTime - 0.35) {
+      nextTime = ctx.currentTime + 0.08;
+      step = Math.ceil(step / 16) * 16;
+    }
+    var guard = 0;
+    while (nextTime < ctx.currentTime + LOOKAHEAD && guard++ < 8) {
       schedule(nextTime, step);
       nextTime += stepDur;
       step++;
@@ -1908,6 +1929,79 @@ function initGame() {
     trees.length = 0;
   }
 
+  // ===== ПАНОРАМА: далёкий фон по кругу =====
+  var panoramaMesh = null;
+  function buildPanorama(loc) {
+    if (panoramaMesh) {
+      backdrop.remove(panoramaMesh);
+      disposeObject(panoramaMesh);
+      panoramaMesh = null;
+    }
+    var L = LOCATIONS[loc] || LOCATIONS.green;
+    var cv = document.createElement('canvas');
+    cv.width = 2048; cv.height = 512;
+    var g = cv.getContext('2d');
+
+    var sky = g.createLinearGradient(0, 0, 0, 512);
+    sky.addColorStop(0, skinHex(L.bg));
+    sky.addColorStop(0.62, skinHex(L.fog));
+    sky.addColorStop(1, skinHex(L.fog));
+    g.fillStyle = sky; g.fillRect(0, 0, 2048, 512);
+
+    function peaks(baseY, color, count, minH, maxH, step) {
+      g.fillStyle = color;
+      for (var i = 0; i < count; i++) {
+        var cx = i * step + Math.random() * step * 0.5;
+        var h = minH + Math.random() * (maxH - minH);
+        var w = step * (0.9 + Math.random() * 0.7);
+        g.beginPath();
+        g.moveTo(cx - w / 2, baseY);
+        g.lineTo(cx, baseY - h);
+        g.lineTo(cx + w / 2, baseY);
+        g.closePath();
+        g.fill();
+      }
+    }
+
+    if (loc === 'snow') {
+      peaks(400, '#6f8aa6', 16, 150, 260, 150);
+      peaks(410, '#9fb8cc', 20, 90, 180, 110);
+      peaks(420, '#e8f4ff', 24, 50, 110, 92);
+    } else if (loc === 'lava') {
+      peaks(410, '#2a0d08', 14, 170, 290, 160);
+      g.globalAlpha = 0.55;
+      peaks(415, '#ff5a1e', 14, 120, 220, 160);
+      g.globalAlpha = 1;
+      var lava = g.createLinearGradient(0, 400, 0, 512);
+      lava.addColorStop(0, 'rgba(255,120,30,0.85)');
+      lava.addColorStop(1, 'rgba(120,20,0,0.9)');
+      g.fillStyle = lava; g.fillRect(0, 420, 2048, 92);
+    } else if (loc === 'desert') {
+      var sun = g.createRadialGradient(1500, 210, 20, 1500, 210, 190);
+      sun.addColorStop(0, 'rgba(255,230,150,1)');
+      sun.addColorStop(1, 'rgba(255,180,80,0)');
+      g.fillStyle = sun; g.beginPath(); g.arc(1500, 210, 190, 0, 7); g.fill();
+      peaks(400, '#8a6a44', 12, 120, 220, 190);
+      peaks(415, '#b08a5a', 16, 60, 130, 140);
+    } else {
+      peaks(400, '#123a2e', 16, 140, 250, 145);
+      peaks(412, '#1d5a44', 20, 80, 160, 115);
+      peaks(424, '#2a7a5c', 26, 40, 100, 88);
+    }
+
+    var tex = new THREE.CanvasTexture(cv);
+    tex.wrapS = THREE.RepeatWrapping;
+    tex.minFilter = THREE.LinearFilter;
+    var geo = new THREE.CylinderGeometry(100, 100, 92, 48, 1, true);
+    var mat = new THREE.MeshBasicMaterial({
+      map: tex, side: THREE.BackSide, fog: false, depthWrite: false, toneMapped: false
+    });
+    panoramaMesh = new THREE.Mesh(geo, mat);
+    panoramaMesh.position.y = 36;
+    panoramaMesh.renderOrder = -1;
+    backdrop.add(panoramaMesh);
+  }
+
   // ===== ГОРЫ (укрытие от пуль) =====
   var mountains = [];
   function buildMountain(x, z, loc) {
@@ -1986,6 +2080,7 @@ function initGame() {
     buildSky(loc);
     tintSky(loc);
     buildBackdrop(loc);
+    buildPanorama(loc);
     hemiLight.color.setHex(L.hemiSky);
     hemiLight.groundColor.setHex(L.hemiGround);
     dirLight.color.setHex(L.sunColor);
@@ -2177,36 +2272,13 @@ function initGame() {
 
     // Светящееся кольцо по границе арены
     var ring = new THREE.Mesh(
-      new THREE.TorusGeometry(38.4, 0.16, 6, 72),
+      new THREE.TorusGeometry(85, 0.18, 6, 96),
       new THREE.MeshBasicMaterial({ color: accent, fog: false })
     );
     ring.rotation.x = -Math.PI / 2;
     ring.position.y = 0.08;
     backdrop.add(ring);
     enableGlow(ring);
-
-    // Неоновые обелиски по периметру
-    var pylonMat = new THREE.MeshStandardMaterial({ color: 0x111820, metalness: 0.85, roughness: 0.35 });
-    for (var pi = 0; pi < 16; pi++) {
-      var pa = (pi / 16) * Math.PI * 2 + 0.15;
-      var pr = 41 + (pi % 3) * 3;
-      var ph = 4.5 + (pi % 5) * 2.0;
-      var pg = new THREE.Group();
-      var shaft = new THREE.Mesh(new THREE.BoxGeometry(1.5, ph, 1.5), pylonMat);
-      shaft.position.y = ph / 2;
-      pg.add(shaft);
-      var tipMat = new THREE.MeshBasicMaterial({ color: accent, fog: false });
-      var tip = new THREE.Mesh(new THREE.BoxGeometry(2.0, 0.32, 2.0), tipMat);
-      tip.position.y = ph + 0.2;
-      pg.add(tip);
-      var band = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.14, 1.8), tipMat);
-      band.position.y = ph * 0.55;
-      pg.add(band);
-      pg.position.set(Math.cos(pa) * pr, 0, Math.sin(pa) * pr);
-      backdrop.add(pg);
-      enableGlow(tip); enableGlow(band);
-      pylons.push({ mat: tipMat, base: accent, phase: pi * 0.7 });
-    }
 
     // Тематический фон: у каждой локации своя «жизнь» за ареной
     buildThemeExtras(loc, accent);
@@ -2238,7 +2310,7 @@ function initGame() {
       backdrop.add(dr);
       drones.push({
         mesh: dr,
-        radius: 44 + (di % 5) * 4.5,
+        radius: 88 + (di % 5) * 5,
         speed: (di % 2 === 0 ? 1 : -1) * (0.06 + (di % 3) * 0.03),
         phase: (di / 9) * Math.PI * 2,
         baseY: 10 + (di % 4) * 2.6,
@@ -2256,7 +2328,7 @@ function initGame() {
       });
       var cr = new THREE.Mesh(cGeo, cMat);
       var ca = (ci / 12) * Math.PI * 2;
-      var cr2 = 44 + (ci % 4) * 4;
+      var cr2 = 88 + (ci % 4) * 5;
       cr.position.set(Math.cos(ca) * cr2, 5 + (ci % 5) * 2.2, Math.sin(ca) * cr2);
       cr.scale.setScalar(0.7 + (ci % 3) * 0.35);
       backdrop.add(cr);
@@ -2266,7 +2338,7 @@ function initGame() {
 
     // Внешняя неоновая дорога по земле
     var road = new THREE.Mesh(
-      new THREE.TorusGeometry(44.5, 0.09, 5, 96),
+      new THREE.TorusGeometry(88, 0.1, 5, 96),
       new THREE.MeshBasicMaterial({ color: accent, transparent: true, opacity: 0.75, fog: false })
     );
     road.rotation.x = -Math.PI / 2;
@@ -2293,7 +2365,7 @@ function initGame() {
       backdrop.add(fg);
       traffic.push({
         mesh: fg,
-        radius: 47 + (fi % 5) * 3,
+        radius: 92 + (fi % 5) * 4,
         speed: (fi % 2 === 0 ? 1 : -1) * (0.22 + (fi % 4) * 0.09),
         phase: (fi / 12) * Math.PI * 2,
         baseY: 4 + (fi % 4) * 2.4
@@ -2377,7 +2449,7 @@ function initGame() {
     var winMat = new THREE.MeshBasicMaterial({ color: accent, transparent: true, opacity: 0.6, fog: false });
     for (var ti = 0; ti < 22; ti++) {
       var ta = (ti / 22) * Math.PI * 2 + 0.31;
-      var tr = 50 + (ti % 4) * 6;
+      var tr = 94 + (ti % 4) * 6;
       var th = 9 + (ti % 6) * 3.6;
       var tw = 4 + (ti % 3) * 2.4;
       var tg = new THREE.Group();
@@ -2404,7 +2476,7 @@ function initGame() {
     var capMat = new THREE.MeshStandardMaterial({ color: 0x9c6733, roughness: 0.9, flatShading: true });
     for (var i = 0; i < 12; i++) {
       var a = (i / 12) * Math.PI * 2 + 0.2;
-      var r = 58 + (i % 4) * 7;
+      var r = 92 + (i % 4) * 7;
       var h = 6 + (i % 5) * 2.6;
       var w = 4 + (i % 3) * 2.4;
       var m = new THREE.Mesh(new THREE.CylinderGeometry(w * 0.55, w * 0.85, h, 6, 1), rockMat);
@@ -2441,7 +2513,7 @@ function initGame() {
     var snowCapMat = new THREE.MeshStandardMaterial({ color: 0x9fc6e8, roughness: 0.55, emissive: 0x5aa8ff, emissiveIntensity: 0.75, flatShading: true });
     for (var i = 0; i < 9; i++) {
       var a = (i / 9) * Math.PI * 2 + 0.4;
-      var r = 56 + (i % 4) * 7;
+      var r = 92 + (i % 4) * 7;
       var h = 16 + (i % 5) * 5;
       var w = 10 + (i % 3) * 5;
       var mtn = new THREE.Mesh(new THREE.CylinderGeometry(0.6, w, h, 5, 1), mtnMat);
@@ -2474,7 +2546,7 @@ function initGame() {
     var wallMat = new THREE.MeshStandardMaterial({ color: 0x1a0d0a, metalness: 0.5, roughness: 0.8, flatShading: true });
     for (var i = 0; i < 10; i++) {
       var a = (i / 10) * Math.PI * 2 + 0.25;
-      var r = 54 + (i % 4) * 6;
+      var r = 92 + (i % 4) * 6;
       var h = 16 + (i % 5) * 5;
       var chim = new THREE.Mesh(new THREE.CylinderGeometry(2.2, 3.6, h, 7, 1), wallMat);
       chim.position.set(Math.cos(a) * r, h / 2, Math.sin(a) * r);
@@ -2511,7 +2583,7 @@ function initGame() {
     if (loc === 'desert') buildDesert(accent);
     else if (loc === 'snow') buildSnow(accent);
     else if (loc === 'lava') buildLava(accent);
-    else buildCitySkyline(accent);
+    // green: высотки убраны — фон рисует панорама (экономия ресурсов телефона)
   }
 
   function updateThemeProps(t, dt) {
@@ -2991,7 +3063,7 @@ function initGame() {
       var rOrigin = muzzles[0].getWorldPosition(new THREE.Vector3());
       var rDir = new THREE.Vector3(0, 0, -1).applyQuaternion(turret.getWorldQuaternion(new THREE.Quaternion()));
       var railLen = 50;
-      var dmgR = 4 + game.upgrades.damage;
+      var dmgR = 4 + dmgBonus();
 
       var beamMat = new THREE.MeshBasicMaterial({
         color: 0x66ffff, transparent: true, opacity: 0.95,
@@ -3842,6 +3914,9 @@ function initGame() {
     currentLoc: 'green',
     distance: 0, score: 0, kills: 0,
     coins: 0, totalCoins: 0, diamonds: 0,
+    diaUp: { dmg: 0, hp: 0, spd: 0 },
+    boosts: { coins: 0, shield: 0, chest: 0 },
+    coinMul: 1,
     hp: 100, maxHp: 100,
     bombs: 1,
     rapidFire: 0, shieldTime: 0,
@@ -3896,6 +3971,8 @@ function initGame() {
       var p = JSON.parse(saved);
       game.totalCoins = p.totalCoins || 0;
       if (typeof p.diamonds === 'number') game.diamonds = p.diamonds;
+      if (p.diaUp) Object.assign(game.diaUp, p.diaUp);
+      if (p.boosts) Object.assign(game.boosts, p.boosts);
       if (p.upgrades) Object.assign(game.upgrades, p.upgrades);
       if (p.weapon) game.weapon = p.weapon;
       if (p.weapon2) game.weapon2 = p.weapon2;
@@ -3925,6 +4002,8 @@ function initGame() {
       localStorage.setItem('neonTankSave', JSON.stringify({
         totalCoins: game.totalCoins,
         diamonds: game.diamonds,
+        diaUp: game.diaUp,
+        boosts: game.boosts,
         upgrades: game.upgrades,
         weapon: game.weapon,
         weapon2: game.weapon2,
@@ -4099,6 +4178,17 @@ function initGame() {
     { key: 'mythic',  name: 'MYTHIC',   desc: 'Только из сундука в доме', cost: 0, chest: true, pattern: 'hex', hull: 0x8a2be2, turret: 0xff00ff, sensor: 0x00ffaa, track: 0x1a0a24, wheel: 0x4a2a6a, barrel: 0x2a0a3a, metal: 0.9, rough: 0.2 }
   ];
 
+  var DIA_UPGRADES = [
+    { key: 'dmg', icon: '💥', name: 'DIAMOND DAMAGE', desc: 'Урон +1 навсегда',      base: 8,  levels: 3 },
+    { key: 'hp',  icon: '❤️', name: 'DIAMOND ARMOR',  desc: 'Макс. HP +50 навсегда', base: 10, levels: 3 },
+    { key: 'spd', icon: '⚡', name: 'DIAMOND ENGINE', desc: 'Скорость +10% навсегда', base: 7,  levels: 3 }
+  ];
+  var DIA_BOOSTS = [
+    { key: 'coins',  icon: '🪙', name: '×2 МОНЕТЫ',        desc: 'На следующий забег',   cost: 3 },
+    { key: 'shield', icon: '🛡️', name: 'ЩИТ 20 СЕК',       desc: 'Старт с щитом',        cost: 2 },
+    { key: 'chest',  icon: '🎁', name: 'СУНДУК НА СТАРТЕ', desc: 'Сундук рядом с тобой', cost: 4 }
+  ];
+
   var MODS_DATA = [
     { key: 'split',  name: 'SPLIT SHOT',  desc: 'Двойной выстрел под углом',      cost: 1200, icon: '⧉' },
     { key: 'pierce', name: 'PIERCER',     desc: '+2 пробития любому оружию',      cost: 900,  icon: '➤' },
@@ -4219,6 +4309,8 @@ function initGame() {
     { key: 'heavy', icon: '🛡️++', name: 'HEAVY ARMOR', desc: '+150 HP, но -15% скорость', cost: 800 }
   ];
 
+  function dmgBonus() { return game.upgrades.damage + (game.diaUp.dmg || 0); }
+
   function upgradeCost(u) {
     return Math.floor(u.baseCost * Math.pow(u.costMul, game.upgrades[u.key]));
   }
@@ -4251,7 +4343,65 @@ function initGame() {
   var currentTab = 'upgrades';
   function renderShop() {
     shopCoinsEl.textContent = game.totalCoins;
+    var shopDiaEl = document.getElementById('shopDia');
+    if (shopDiaEl) shopDiaEl.textContent = game.diamonds;
     shopGrid.innerHTML = '';
+
+    if (currentTab === 'diamond') {
+      DIA_UPGRADES.forEach(function(u) {
+        var lvl = game.diaUp[u.key] || 0;
+        var maxed = lvl >= u.levels;
+        var cost = u.base * Math.pow(2, lvl);
+        var canAfford = game.diamonds >= cost;
+        var div = document.createElement('div');
+        div.className = 'upgrade' + (maxed ? ' maxed' : '') + (!maxed && !canAfford ? ' locked' : '');
+        div.innerHTML =
+          '<div class="icon">' + u.icon + '</div>' +
+          '<div class="info">' +
+            '<div class="name">' + u.name + '</div>' +
+            '<div class="desc">' + u.desc + '</div>' +
+            '<div class="level">LVL ' + lvl + ' / ' + u.levels + '</div>' +
+          '</div>' +
+          '<div class="cost">' + (maxed ? 'MAX' : '💎 ' + cost) + '</div>';
+        if (!maxed && canAfford) {
+          div.addEventListener('click', function(e) {
+            e.stopPropagation();
+            if (game.diamonds >= cost) {
+              game.diamonds -= cost;
+              game.diaUp[u.key] = lvl + 1;
+              saveProgress(); renderShop();
+            }
+          });
+        }
+        shopGrid.appendChild(div);
+      });
+      DIA_BOOSTS.forEach(function(bs) {
+        var owned = game.boosts[bs.key] || 0;
+        var canAfford = game.diamonds >= bs.cost;
+        var div = document.createElement('div');
+        div.className = 'upgrade' + (canAfford ? '' : ' locked');
+        div.innerHTML =
+          '<div class="icon">' + bs.icon + '</div>' +
+          '<div class="info">' +
+            '<div class="name">' + bs.name + '</div>' +
+            '<div class="desc">' + bs.desc + '</div>' +
+            '<div class="level">В ЗАПАСЕ: ' + owned + '</div>' +
+          '</div>' +
+          '<div class="cost">💎 ' + bs.cost + '</div>';
+        if (canAfford) {
+          div.addEventListener('click', function(e) {
+            e.stopPropagation();
+            if (game.diamonds < bs.cost) return;
+            game.diamonds -= bs.cost;
+            game.boosts[bs.key] = (game.boosts[bs.key] || 0) + 1;
+            saveProgress(); renderShop();
+          });
+        }
+        shopGrid.appendChild(div);
+      });
+      return;
+    }
+
     if (currentTab === 'upgrades') {
       UPGRADES_DATA.forEach(function(u) {
         var lvl = game.upgrades[u.key];
@@ -5134,11 +5284,20 @@ function initGame() {
     game.state = 'playing';
     game.distance = 0; game.score = 0; game.kills = 0;
     game.coins = 0;
-    game.maxHp = 100 + game.upgrades.hp * 25;
+    game.maxHp = 100 + game.upgrades.hp * 25 + (game.diaUp.hp || 0) * 50;
     if (game.armor === 'medium') game.maxHp += 50;
     else if (game.armor === 'heavy') game.maxHp += 150;
     game.hp = game.maxHp;
     game.bombs = 1 + game.upgrades.bomb;
+    game.coinMul = 1;
+    if (game.boosts.coins > 0) { game.boosts.coins--; game.coinMul = 2; showToast('🪙 ×2 МОНЕТЫ НА ЗАБЕГ!'); }
+    if (game.boosts.shield > 0) { game.boosts.shield--; game.shieldTime = 20; showToast('🛡️ ЩИТ НА 20 СЕК!'); }
+    if (game.boosts.chest > 0) {
+      game.boosts.chest--;
+      spawnPickupAt(new THREE.Vector3(rand(-10, 10), 0, rand(-10, 10)), 'chest');
+      showToast('🎁 СУНДУК НА СТАРТЕ!');
+    }
+    saveProgress();
     game.raceTime = 0; game.raceCoins = 0; game.raceDone = false; game.raceStage = 1;
     game.reviveUsed = false;
     game.chapter = 1;
@@ -5685,7 +5844,7 @@ function initGame() {
     var spdMul = 1 + game.upgrades.speed * 0.2;
     if (game.armor === 'heavy') spdMul *= 0.85;
     if (game.freezeTimer > 0) { game.freezeTimer -= dt; spdMul *= 0.45; }
-    var moveSpd = 8 * spdMul * slowMul;
+    var moveSpd = 8 * spdMul * slowMul * (1 + (game.diaUp.spd || 0) * 0.1);
 
     var dirX = inputX * moveSpd;
     var dirZ = inputZ * moveSpd;
@@ -5798,14 +5957,14 @@ function initGame() {
         var dy = b.mesh.position.y - en.mesh.position.y - 1;
         if (segDist(en.mesh.position.x, en.mesh.position.z, prevX, prevZ, b.mesh.position.x, b.mesh.position.z) < 1.4 && Math.abs(dy) < 1.6) {
           if (b.hitSet && b.hitSet.indexOf(en) >= 0) continue;
-          var pdmg = (b.damage || 1) + game.upgrades.damage;
+          var pdmg = (b.damage || 1) + dmgBonus();
           if (b.falloff) pdmg = Math.max(1, Math.round(pdmg * Math.max(0.25, 1 - Math.max(0, (b.travel || 0) - 4) / 14)));
           en.hp -= pdmg;
           spawnExplosion(b.mesh.position.clone(), 0xffaa00, 0.8);
           showHitMarker();
           if (b.hitSet) b.hitSet.push(en);
           if (b.frost) en.slow = 2.0;
-          if (b.blast) blastDamage(b.mesh.position.clone(), 2.6, (b.damage || 1) + game.upgrades.damage, en);
+          if (b.blast) blastDamage(b.mesh.position.clone(), 2.6, (b.damage || 1) + dmgBonus(), en);
           if (en.hp <= 0) enemyKilled(en, eni);
           if ((b.pierce || 0) > 0) { b.pierce--; b.life += 0.35; hit = false; }
           else hit = true;
@@ -5820,12 +5979,12 @@ function initGame() {
         var mdy = b.mesh.position.y - mbh.hitY;
         if (segDist(mbh.mesh.position.x, mbh.mesh.position.z, prevX, prevZ, b.mesh.position.x, b.mesh.position.z) < mbh.hitR && Math.abs(mdy) < 2.1) {
           if (b.hitSet && b.hitSet.indexOf(mbh) >= 0) continue;
-          mbh.hp -= (b.damage || 1) + game.upgrades.damage;
+          mbh.hp -= (b.damage || 1) + dmgBonus();
           spawnExplosion(b.mesh.position.clone(), 0xff88aa, 0.9);
           showHitMarker();
           if (b.hitSet) b.hitSet.push(mbh);
           if (b.frost) mbh.slow = 2.0;
-          if (b.blast) blastDamage(b.mesh.position.clone(), 2.6, (b.damage || 1) + game.upgrades.damage, null);
+          if (b.blast) blastDamage(b.mesh.position.clone(), 2.6, (b.damage || 1) + dmgBonus(), null);
           if (mbh.hp <= 0) miniBossKilled(mbh, mbi);
           if ((b.pierce || 0) > 0) { b.pierce--; b.life += 0.35; hit = false; }
           else hit = true;
@@ -5839,7 +5998,7 @@ function initGame() {
         var bdx = b.mesh.position.x - boss.mesh.position.x;
         var bdz = b.mesh.position.z - boss.mesh.position.z;
         if (Math.abs(bdx) < 3.8 && Math.abs(bdz) < 4.2 && b.mesh.position.y < 8) {
-          var dmgBoss = (b.damage || 1) + game.upgrades.damage;
+          var dmgBoss = (b.damage || 1) + dmgBonus();
           if (boss.weak) {
             var cw = boss.weak.getWorldPosition(new THREE.Vector3());
             if (b.mesh.position.distanceTo(cw) < 1.8) {
@@ -5863,7 +6022,7 @@ function initGame() {
         var tdx = b.mesh.position.x - tree.x;
         var tdz = b.mesh.position.z - tree.z;
         if (Math.abs(tdx) < 1.5 * tree.scale && Math.abs(tdz) < 1.5 * tree.scale && b.mesh.position.y < 5 * tree.scale) {
-          tree.hp -= (b.damage || 1) + game.upgrades.damage;
+          tree.hp -= (b.damage || 1) + dmgBonus();
           spawnExplosion(b.mesh.position.clone(), 0x00ff88, 0.6);
           AudioEngine.wood();
           hit = true;
@@ -5903,7 +6062,7 @@ function initGame() {
         var hdx = b.mesh.position.x - house.x;
         var hdz = b.mesh.position.z - house.z;
         if (Math.abs(hdx) < 2.5 && Math.abs(hdz) < 2.5 && b.mesh.position.y < 5) {
-          house.hp -= (b.damage || 1) + game.upgrades.damage;
+          house.hp -= (b.damage || 1) + dmgBonus();
           spawnExplosion(b.mesh.position.clone(), 0xffaa00, 0.8);
           AudioEngine.wood();
           hit = true;
@@ -6273,7 +6432,7 @@ function initGame() {
           game.hp = Math.min(game.maxHp, game.hp + 25);
           showToast('+25 HP ❤️');
         } else if (pk.type === 'coin') {
-          game.coins += 5;
+          game.coins += 5 * (game.coinMul || 1);
           if (game.mode === 'race') game.raceCoins++;
           missionProgress('coins', 1);
           showToast('+5 🪙');
