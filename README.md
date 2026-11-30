@@ -5,7 +5,7 @@
 Браузерная 3D-игра на Three.js: танковый выживач с волнами врагов, боссами, магазином и апгрейдами.
 
 **Играть:** https://r1aven15.github.io/neon-tank-3d/
-**Android APK:** [v5.3](https://github.com/r1aven15/neon-tank-3d/releases/download/v5.3/neon-tank-3d-v5.3.apk) · [всегда свежий с сайта](https://r1aven15.github.io/neon-tank-3d/neon-tank-3d.apk) · [все релизы](https://github.com/r1aven15/neon-tank-3d/releases)
+**Android APK:** [v5.4](https://github.com/r1aven15/neon-tank-3d/releases/download/v5.4/neon-tank-3d-v5.4.apk) · [всегда свежий с сайта](https://r1aven15.github.io/neon-tank-3d/neon-tank-3d.apk) · [все релизы](https://github.com/r1aven15/neon-tank-3d/releases)
 
 | Игра | APK |
 |---|---|
@@ -14,6 +14,12 @@
 > 💰 Как запустить и монетизировать: [MONETIZATION.md](MONETIZATION.md)
 
 > 🧠 Продолжаешь работу новым чатом? Смотри [HANDOFF.md](HANDOFF.md) — там весь контекст проекта, архитектура и команды.
+
+## v5.4 — кооп стал понятным
+- 🔍 **Проверка сервера** при открытии панели КООП: «✅ доступен» / «❌ включите VPN»
+- 💬 **Понятные ошибки** вместо `network`: «нет связи с сервером», «комната не найдена», «код занят»
+- 🔁 **Автоповтор**: 3 попытки при сетевой ошибке, новый код при занятом ID, реконнект при обрыве
+- ⚙ **Свой сигнальный сервер** (host/port/path) — если публичный заблокирован
 
 ## v5.3 — компактный магазин, сет-бонусы, прокачка скинов
 - 📱 **Фильтры по редкости**: ВСЕ / ⚡ ЭПИК / ◆ РЕДКИЕ / ОБЫЧНЫЕ со счётчиками

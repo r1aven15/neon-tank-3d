@@ -693,6 +693,25 @@
     background: rgba(0, 6, 14, 0.86); backdrop-filter: blur(6px); padding: 16px;
   }
   #coopPanel.hidden { display: none; }
+  #coopDiag {
+    font-size: 12px; font-weight: 800; letter-spacing: 0.4px; margin: 6px 0 4px;
+    color: #ffd166; text-align: center;
+  }
+  #coopHint { font-size: 10.5px; line-height: 1.4; color: #86a6b8; margin: 0 0 8px; }
+  #coopSrv { margin: 6px 0 10px; font-size: 11px; color: #7fd8e8; }
+  #coopSrv summary { cursor: pointer; padding: 4px 0; letter-spacing: 1px; }
+  #coopSrv input {
+    width: 100%; margin-top: 6px; padding: 8px 10px; border-radius: 8px;
+    border: 1px solid rgba(0,255,220,0.3); background: rgba(0,20,30,0.8);
+    color: #cfefff; font-family: inherit; font-size: 12px; box-sizing: border-box;
+    letter-spacing: 0.3px; text-transform: none;
+  }
+  #coopSrv button {
+    width: 100%; margin-top: 6px; padding: 8px; border-radius: 8px; cursor: pointer;
+    border: 1px solid rgba(0,255,220,0.4); background: rgba(0,255,220,0.12);
+    color: #b8f4ff; font-weight: 800; font-size: 11px; font-family: inherit;
+  }
+  #coopSrvState { font-size: 10.5px; color: #7dffb0; margin-top: 4px; }
   .coopBox {
     width: 100%; max-width: 380px; border: 1px solid rgba(0, 255, 220, 0.35);
     border-radius: 16px; background: linear-gradient(160deg, #071a22, #04101a);
@@ -1104,7 +1123,7 @@
   <div id="promoStatus" class="promoStatus"></div>
   <button class="primary" id="setResetBtn" style="margin-top:8px;border-color:#ff5a78;color:#ffd6dd;background:rgba(255,60,90,0.18);box-shadow:none">СБРОСИТЬ ПРОГРЕСС</button>
   <button class="primary" id="setBackBtn" style="margin-top:6px">← НАЗАД</button>
-  <div class="ver">NEON TANK 3D · v5.3</div>
+  <div class="ver">NEON TANK 3D · v5.4</div>
 </div>
 
 <div id="adOverlay" class="hidden">
@@ -1121,11 +1140,21 @@
   <div class="coopBox">
     <h3>🤝 КООП</h3>
     <p>Один создаёт комнату и получает код, второй вводит его. Оба играют в одной локации, враги общие.</p>
+    <div id="coopDiag">Проверяю сервер...</div>
+    <p id="coopHint">Нужен интернет у обоих. Один Wi-Fi без интернета не поможет — связь идёт через сервер в сети. Не подключается? Включите VPN на обоих телефонах.</p>
     <div id="coopCode"></div>
     <div id="coopStatus"></div>
     <button id="coopHostBtn">СОЗДАТЬ КОМНАТУ</button>
     <input id="coopInput" maxlength="4" placeholder="КОД" autocomplete="off">
     <button id="coopJoinBtn">ВОЙТИ ПО КОДУ</button>
+    <details id="coopSrv">
+      <summary>⚙ СВОЙ СЕРВЕР</summary>
+      <input id="coopSrvHost" placeholder="host, напр. peer.mysite.ru" autocomplete="off">
+      <input id="coopSrvPort" placeholder="порт (443)" inputmode="numeric" autocomplete="off">
+      <input id="coopSrvPath" placeholder="путь (/)" autocomplete="off">
+      <button id="coopSrvSave">СОХРАНИТЬ</button>
+      <div id="coopSrvState"></div>
+    </details>
     <button id="coopCloseBtn" style="border-color:rgba(255,90,120,.5);color:#ffb3c1;background:rgba(255,90,120,.08)">ЗАКРЫТЬ</button>
   </div>
 </div>
@@ -3117,7 +3146,36 @@ function initGame() {
       close: document.getElementById('coopCloseBtn'),
       btn: document.getElementById('coopBtn')
     };
-    bindClick(NET.els.btn, function () { NET.els.panel.classList.remove('hidden'); });
+    bindClick(NET.els.btn, function () {
+      NET.els.panel.classList.remove('hidden');
+      netCheckServer();
+    });
+    var srvSave = document.getElementById('coopSrvSave');
+    if (srvSave) {
+      var cfg0 = peerSrvCfg();
+      if (cfg0 && cfg0.host) {
+        document.getElementById('coopSrvHost').value = cfg0.host;
+        document.getElementById('coopSrvPort').value = cfg0.port || 443;
+        document.getElementById('coopSrvPath').value = cfg0.path || '/';
+      }
+      bindClick(srvSave, function () {
+        var h = document.getElementById('coopSrvHost').value.trim();
+        var st = document.getElementById('coopSrvState');
+        if (!h) {
+          localStorage.removeItem('nt3d_peer_srv');
+          st.textContent = 'Сброшено на сервер по умолчанию';
+          netCheckServer();
+          return;
+        }
+        localStorage.setItem('nt3d_peer_srv', JSON.stringify({
+          host: h,
+          port: document.getElementById('coopSrvPort').value.trim() || 443,
+          path: document.getElementById('coopSrvPath').value.trim() || '/'
+        }));
+        st.textContent = 'Сохранено: ' + h;
+        netCheckServer();
+      });
+    }
     bindClick(NET.els.close, function () {
       NET.els.panel.classList.add('hidden');
       if (NET.peer) { try { NET.peer.destroy(); } catch (e) {} }
@@ -3136,23 +3194,124 @@ function initGame() {
   }
 
   function netNoPeer() {
-    netStatus('Нет интернета или PeerJS не загрузился', '#ff8090');
+    netStatus('PeerJS не загрузился — обнови страницу (нужен интернет)', '#ff8090');
   }
 
-  function netHostStart() {
+  // ===== опции сигнального сервера =====
+  function peerSrvCfg() {
+    try { return JSON.parse(localStorage.getItem('nt3d_peer_srv') || 'null'); } catch (e) { return null; }
+  }
+  function peerOpts() {
+    var o = { debug: 0 };
+    var cfg = peerSrvCfg();
+    if (cfg && cfg.host) {
+      o.host = cfg.host;
+      o.port = parseInt(cfg.port, 10) || 443;
+      o.path = cfg.path || '/';
+      o.secure = o.port !== 80;
+      if (cfg.key) o.key = cfg.key;
+    }
+    return o;
+  }
+  function peerSrvName() {
+    var cfg = peerSrvCfg();
+    return cfg && cfg.host ? cfg.host : '0.peerjs.com';
+  }
+
+  // ===== проверка доступности сигнального сервера =====
+  function netCheckServer() {
+    var el = document.getElementById('coopDiag');
+    if (!el) return;
+    var cfg = peerSrvCfg();
+    var url = 'wss://' + peerSrvName() + (cfg && cfg.path ? cfg.path : '/peerjs') +
+      '?key=' + ((cfg && cfg.key) || 'peerjs') + '&id=diag' + Date.now() + '&token=x';
+    el.textContent = '⏳ Проверяю сервер ' + peerSrvName() + '...';
+    el.style.color = '#ffd166';
+    var settled = false, ws = null;
+    var to = setTimeout(function () {
+      if (settled) return;
+      settled = true;
+      try { if (ws) ws.close(); } catch (e) {}
+      el.textContent = '❌ Сервер не отвечает — включите VPN или проверьте интернет';
+      el.style.color = '#ff8090';
+    }, 7000);
+    try {
+      ws = new WebSocket(url);
+      ws.onopen = function () {
+        if (settled) return;
+        settled = true; clearTimeout(to);
+        el.textContent = '✅ Сервер доступен — можно подключаться';
+        el.style.color = '#7dffb0';
+        try { ws.close(); } catch (e) {}
+      };
+      ws.onerror = function () {
+        if (settled) return;
+        settled = true; clearTimeout(to);
+        el.textContent = '❌ Сервер недоступен — включите VPN на обоих телефонах';
+        el.style.color = '#ff8090';
+        try { ws.close(); } catch (e) {}
+      };
+    } catch (e) {
+      settled = true; clearTimeout(to);
+      el.textContent = '❌ WebRTC не поддерживается браузером';
+      el.style.color = '#ff8090';
+    }
+  }
+
+  function netErrText(e) {
+    var t = (e && e.type) || 'network';
+    if (t === 'network') return 'Нет связи с сервером. Включите VPN или проверьте интернет у обоих.';
+    if (t === 'server-error') return 'Сервер перегружен. Попробуйте ещё раз через 10 сек.';
+    if (t === 'unavailable-id') return 'Код занят, создаю новый...';
+    if (t === 'peer-unavailable') return 'Комната не найдена. Проверьте код и что хост не закрыл игру.';
+    if (t === 'browser-incompatible') return 'Браузер не поддерживает WebRTC.';
+    if (t === 'ssl-unavailable') return 'Проблема с HTTPS/сертификатом. Попробуйте другой сервер.';
+    return 'Ошибка: ' + t;
+  }
+
+  function netHostStart(attempt) {
     var ui = netUI();
     if (typeof Peer === 'undefined') { netNoPeer(); return; }
+    attempt = attempt || 1;
     NET_ROLE = 'host';
-    var code = '';
-    var chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-    for (var i = 0; i < 4; i++) code += chars[Math.floor(Math.random() * chars.length)];
-    NET.code = code;
-    ui.code.textContent = code;
-    netStatus('Создаю комнату...');
-    var peer = new Peer('nt3d-' + code, { debug: 0 });
+    if (!NET.code) {
+      var code = '';
+      var chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+      for (var i = 0; i < 4; i++) code += chars[Math.floor(Math.random() * chars.length)];
+      NET.code = code;
+    }
+    ui.code.textContent = NET.code;
+    netStatus(attempt > 1 ? ('Повтор ' + attempt + '...') : 'Создаю комнату...');
+    var peer = new Peer('nt3d-' + NET.code, peerOpts());
     NET.peer = peer;
-    peer.on('open', function () { netStatus('Ждём второго игрока...'); });
-    peer.on('error', function (e) { netStatus('Ошибка: ' + (e.type || 'network'), '#ff8090'); });
+    var opened = false;
+    var guard = setTimeout(function () {
+      if (opened) return;
+      netStatus('Сервер молчит 20 с. Включите VPN или проверьте интернет.', '#ff8090');
+    }, 20000);
+    peer.on('open', function () {
+      opened = true; clearTimeout(guard);
+      netStatus('Ждём второго игрока... код ' + NET.code, '#7dffb0');
+    });
+    peer.on('disconnected', function () {
+      if (NET.connected) return;
+      try { peer.reconnect(); } catch (e) {}
+    });
+    peer.on('error', function (e) {
+      clearTimeout(guard);
+      if (e.type === 'unavailable-id' && attempt < 4) {
+        NET.code = null;
+        try { peer.destroy(); } catch (err) {}
+        netHostStart(attempt + 1);
+        return;
+      }
+      if (e.type === 'network' && attempt < 3) {
+        try { peer.destroy(); } catch (err) {}
+        setTimeout(function () { netHostStart(attempt + 1); }, 2500);
+        return;
+      }
+      netStatus(netErrText(e), '#ff8090');
+    });
     peer.on('connection', function (conn) {
       NET.conn = conn;
       conn.on('open', function () {
@@ -3179,10 +3338,23 @@ function initGame() {
     if (!code || code.length < 4) { netStatus('Введи 4-символьный код', '#ff8090'); return; }
     NET_ROLE = 'client';
     netStatus('Подключаюсь...');
-    var peer = new Peer({ debug: 0 });
+    var peer = new Peer(peerOpts());
     NET.peer = peer;
-    peer.on('error', function (e) { netStatus('Ошибка: ' + (e.type || 'network'), '#ff8090'); });
+    var opened = false;
+    var guard = setTimeout(function () {
+      if (opened) return;
+      netStatus('Сервер молчит 20 с. Включите VPN или проверьте интернет.', '#ff8090');
+    }, 20000);
+    peer.on('error', function (e) {
+      clearTimeout(guard);
+      netStatus(netErrText(e), '#ff8090');
+    });
+    peer.on('disconnected', function () {
+      if (NET.connected) return;
+      try { peer.reconnect(); } catch (e) {}
+    });
     peer.on('open', function () {
+      opened = true; clearTimeout(guard);
       var conn = peer.connect('nt3d-' + code, { reliable: true });
       NET.conn = conn;
       conn.on('open', function () {

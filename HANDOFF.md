@@ -3,11 +3,20 @@
 > Этот файл — «сохранёнка» проекта. Открой новый чат, прикрепи/процитируй его (или дай агенту путь/ссылку),
 > и работа продолжится с того же места без потери контекста.
 
-**Актуально на:** 2026-11-30 · **Версия:** v5.3 · **versionCode:** 28
+**Актуально на:** 2026-11-30 · **Версия:** v5.4 · **versionCode:** 29
 
 ---
 
 ## 0. v4.0 — что добавлено (свежее)
+
+### v5.4 — диагностика коопа
+**`netCheckServer()`** — WebSocket-проба `wss://<сервер>/peerjs?key=...` с таймаутом 7 с; пишет результат в `#coopDiag`.
+**`netErrText(e)`** — расшифровка `e.type` (network/server-error/unavailable-id/peer-unavailable/browser-incompatible/ssl-unavailable).
+**Ретраи:** хост при `unavailable-id` генерит новый код (до 4 попыток), при `network` — до 3 попыток с паузой 2.5 с;
+таймаут 20 с на `open` с подсказкой про VPN; `peer.on('disconnected') → reconnect()` у обеих сторон.
+**Свой сервер:** `#coopSrv` (host/port/path) → localStorage `nt3d_peer_srv`, читается в `peerOpts()`.
+**Сборка:** окружение потеряло JDK/zip — JDK 17 лежит в `/tmp/jdk-17.0.21.1+2`, шим `zip` в `/tmp/bin/zip`
+(`ANDROID_HOME=/workspace/android-sdk`, `JAVA_HOME=/tmp/jdk-17.0.21.1+2`, `PATH=/tmp/bin:...`).
 
 ### v5.3 — компактный магазин, сеты, прокачка
 **Списки скинов:** `#skinFilters` (ВСЕ/ЭПИК/РЕДКИЕ/ОБЫЧНЫЕ, счётчики) + `#skinList` — CSS grid 2 колонки,
