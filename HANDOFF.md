@@ -3,7 +3,7 @@
 > Этот файл — «сохранёнка» проекта. Открой новый чат, прикрепи/процитируй его (или дай агенту путь/ссылку),
 > и работа продолжится с того же места без потери контекста.
 
-**Актуально на:** 2026-11-29 · **Версия:** v2.5 (web) · **versionCode:** 16 (APK v2.4)
+**Актуально на:** 2026-11-29 · **Версия:** v2.5 · **versionCode:** 17
 
 ---
 
@@ -212,6 +212,9 @@ pip install playwright          # браузер не нужен, берём /us
 - **v2.4** — панорама: `renderOrder = 1` (небо-купол рисуется раньше с depthWrite:false и затирал её), радиус 170 / высота 130, земля `groundSize = 340` (grid 170 делений, repeat 16), внешний лес 22+14 объектов с emissive, камера 12/30 (pitch ~19.7°, горизонт в кадре), убраны `buildSnow` горы и `buildDesert` руины.
 
 - **v2.5** — `makeGroundTexture` переписан: многооктавные пятна + трава/снег/песок/лава, glow-карта = base*0.34 (мягкий ambient) + светящиеся трещины у лавы; сетка 0.05; `makeMountainGeo` (смещение шумом + vertexColors); горы 96–126 м; `buildClouds` (8 спрайтов, тип `drift`).
+
+- **v2.5b** — `bumpMap` (третья canvas-карта высот, bumpScale 0.55), `buildGrass` (InstancedMesh 520 шт., `mergeCrossPlanes`, MeshBasicMaterial + instanceColor), облака `buildClouds`.
+- Сборка APK: `ANDROID_HOME=/workspace/android-sdk JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64 ./build_apk.sh` (SDK ставится через `cmdline-tools` + `sdkmanager "platforms;android-34" "build-tools;35.0.0"`, нужен пакет `zip`).
 
 ## 11. Что дальше (бэклог v2.6)
 
