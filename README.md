@@ -5,7 +5,7 @@
 Браузерная 3D-игра на Three.js: танковый выживач с волнами врагов, боссами, магазином и апгрейдами.
 
 **Играть:** https://r1aven15.github.io/neon-tank-3d/
-**Android APK:** [v5.1](https://github.com/r1aven15/neon-tank-3d/releases/download/v5.1/neon-tank-3d-v5.1.apk) · [всегда свежий с сайта](https://r1aven15.github.io/neon-tank-3d/neon-tank-3d.apk) · [все релизы](https://github.com/r1aven15/neon-tank-3d/releases)
+**Android APK:** [v5.2](https://github.com/r1aven15/neon-tank-3d/releases/download/v5.2/neon-tank-3d-v5.2.apk) · [всегда свежий с сайта](https://r1aven15.github.io/neon-tank-3d/neon-tank-3d.apk) · [все релизы](https://github.com/r1aven15/neon-tank-3d/releases)
 
 | Игра | APK |
 |---|---|
@@ -14,6 +14,12 @@
 > 💰 Как запустить и монетизировать: [MONETIZATION.md](MONETIZATION.md)
 
 > 🧠 Продолжаешь работу новым чатом? Смотри [HANDOFF.md](HANDOFF.md) — там весь контекст проекта, архитектура и команды.
+
+## v5.2 — редкость скинов и 3D-превью
+- 🖼 **3D-превью в магазине**: карточка скина показывает вращающийся танк — видно, что покупаешь
+- 🏷 **Редкость**: ОБЫЧНЫЙ / РЕДКИЙ / ЭПИЧЕСКИЙ с цветной рамкой и описанием бонуса
+- ⚡ **5 эпических скинов со способностями**: TESLA (цепная молния), MAGMA (аура жара), INFINITY (авто-щит), MYTHIC (залп ракет), RAINBOW (нова)
+- 🔹 **7 редких с пассивками**: +урон, +темп огня, +скорость, +магнит, +монеты, мини-щит, уклонение
 
 ## v5.1 — скины стали видимыми
 - 🎨 **Тёмные скины больше не чёрные**: яркость подтягивается тоном с сохранением насыщенности, узор светится через emissiveMap

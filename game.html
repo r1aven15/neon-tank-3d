@@ -716,6 +716,28 @@
     text-shadow: 0 0 18px #00ffdd;
   }
   #coopStatus { font-size: 12px; color: #ffd166; min-height: 16px; margin-bottom: 8px; text-align: center; }
+  #skinPreviewWrap {
+    display: none; width: 100%; max-width: 340px; margin: 0 auto 10px;
+    flex: 0 0 auto; align-self: center;
+    border-radius: 16px; overflow: hidden; position: relative;
+    background: radial-gradient(circle at 50% 35%, rgba(0,60,80,0.55), rgba(0,8,16,0.9));
+    border: 2px solid rgba(0,255,255,0.28);
+  }
+  #skinPreview { width: 100%; height: 150px; display: block; touch-action: pan-y; }
+  #pvInfo { padding: 6px 10px 9px; text-align: center; }
+  #pvName { color: #fff; font-weight: 900; font-size: 14px; letter-spacing: 2px; }
+  #pvPerk { font-size: 11px; color: #9fe8ff; margin-top: 2px; letter-spacing: 0.4px; }
+  .rarityTag {
+    display: inline-block; font-size: 9px; font-weight: 900; letter-spacing: 1.4px;
+    padding: 2px 7px; border-radius: 7px; margin-left: 6px; vertical-align: middle;
+  }
+  .rar-common { background: rgba(120,140,160,0.22); color: #9fb4c4; border: 1px solid rgba(120,140,160,0.45); }
+  .rar-rare   { background: rgba(50,150,255,0.20); color: #7cc8ff; border: 1px solid rgba(60,160,255,0.6); }
+  .rar-epic   { background: rgba(190,80,255,0.22); color: #d99bff; border: 1px solid rgba(200,90,255,0.7);
+                box-shadow: 0 0 12px rgba(190,80,255,0.45); }
+  .perkLine { font-size: 10px; color: #ffd166; margin-top: 2px; letter-spacing: 0.3px; }
+  .upgrade.epicCard { border-color: rgba(200,90,255,0.55) !important; }
+
   .diffHint {
     font-size: 11px; color: #7fa8b8; margin: 6px 0 2px; text-align: center;
     max-width: 340px; letter-spacing: 0.4px; min-height: 14px;
@@ -1027,7 +1049,7 @@
   <div id="promoStatus" class="promoStatus"></div>
   <button class="primary" id="setResetBtn" style="margin-top:8px;border-color:#ff5a78;color:#ffd6dd;background:rgba(255,60,90,0.18);box-shadow:none">СБРОСИТЬ ПРОГРЕСС</button>
   <button class="primary" id="setBackBtn" style="margin-top:6px">← НАЗАД</button>
-  <div class="ver">NEON TANK 3D · v5.1</div>
+  <div class="ver">NEON TANK 3D · v5.2</div>
 </div>
 
 <div id="adOverlay" class="hidden">
@@ -1063,6 +1085,13 @@
     <button class="shopTab" data-tab="mods">MODS</button>
     <button class="shopTab" data-tab="boosts">БУСТЫ</button>
     <button class="shopTab" data-tab="diamond">💎</button>
+  </div>
+  <div id="skinPreviewWrap">
+    <canvas id="skinPreview"></canvas>
+    <div id="pvInfo">
+      <div id="pvName">—</div>
+      <div id="pvPerk"></div>
+    </div>
   </div>
   <div id="shopGrid"></div>
   <button class="primary" id="continueBtn">CONTINUE →</button>
@@ -4500,6 +4529,112 @@ function initGame() {
     return (Math.round(ar + (br - ar) * t) << 16) | (Math.round(ag + (bg - ag) * t) << 8) | Math.round(ab + (bb - ab) * t);
   }
 
+  // ===================== 3D-ПРЕВЬЮ СКИНА =====================
+  var pv = null;
+
+  function initPreview(canvas) {
+    if (typeof THREE === 'undefined') return null;
+    var r = new THREE.WebGLRenderer({ canvas: canvas, antialias: true, alpha: true });
+    r.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    r.outputColorSpace = THREE.SRGBColorSpace;
+    var sc = new THREE.Scene();
+    var cam = new THREE.PerspectiveCamera(36, 2, 0.1, 100);
+    cam.position.set(4.0, 3.3, 5.7);
+    cam.lookAt(0, 1.6, 0);
+    sc.add(new THREE.AmbientLight(0x8fb6cc, 1.3));
+    var d1 = new THREE.DirectionalLight(0xffffff, 2.0); d1.position.set(5, 9, 7); sc.add(d1);
+    var d2 = new THREE.DirectionalLight(0x00ffe0, 1.2); d2.position.set(-6, 4, -5); sc.add(d2);
+    var d3 = new THREE.DirectionalLight(0xff66cc, 0.7); d3.position.set(0, -3, 6); sc.add(d3);
+
+    var g = new THREE.Group();
+    var hullMat = new THREE.MeshStandardMaterial({ metalness: 0.5, roughness: 0.5 });
+    var turMat = hullMat.clone();
+    var darkMat = new THREE.MeshStandardMaterial({ color: 0x14181e, metalness: 0.7, roughness: 0.4 });
+    var sensorMat = new THREE.MeshStandardMaterial({ color: 0x00ffdd, emissive: 0x00ffdd, emissiveIntensity: 2.5 });
+
+    var hull = new THREE.Mesh(new THREE.BoxGeometry(3.0, 1.0, 4.0), hullMat);
+    hull.position.y = 0.95; g.add(hull);
+    var deck = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.22, 3.4), turMat);
+    deck.position.y = 1.55; g.add(deck);
+    [-1, 1].forEach(function (sd) {
+      var tr = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.9, 4.25), darkMat);
+      tr.position.set(sd * 1.78, 0.5, 0); g.add(tr);
+      for (var w = 0; w < 4; w++) {
+        var wh = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.28, 0.66, 8), darkMat);
+        wh.rotation.z = Math.PI / 2;
+        wh.position.set(sd * 1.86, 0.42, -1.5 + w * 1.0);
+        g.add(wh);
+      }
+    });
+    var tur = new THREE.Mesh(new THREE.CylinderGeometry(1.0, 1.18, 0.72, 12), turMat);
+    tur.position.set(0, 2.0, 0.1); g.add(tur);
+    var dome = new THREE.Mesh(new THREE.SphereGeometry(0.74, 16, 10, 0, Math.PI * 2, 0, Math.PI / 2), turMat);
+    dome.position.set(0, 2.35, 0.1); g.add(dome);
+    var bar = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.2, 2.7, 10), darkMat);
+    bar.rotation.x = Math.PI / 2; bar.position.set(0, 2.05, -1.95); g.add(bar);
+    var eye = new THREE.Mesh(new THREE.SphereGeometry(0.21, 12, 10), sensorMat);
+    eye.position.set(0, 2.3, -0.62); g.add(eye);
+    sc.add(g);
+
+    return { r: r, sc: sc, cam: cam, g: g, hullMat: hullMat, turMat: turMat,
+             darkMat: darkMat, sensorMat: sensorMat, t: 0, running: false, rainbow: false };
+  }
+
+  function pvResize() {
+    if (!pv) return;
+    var c = pv.r.domElement;
+    var w = c.clientWidth || 320, h = c.clientHeight || 150;
+    pv.r.setSize(w, h, false);
+    pv.cam.aspect = w / h;
+    pv.cam.updateProjectionMatrix();
+  }
+
+  function pvApply(sk) {
+    if (!pv || !sk) return;
+    var lum = skinLum(sk.hull);
+    var dark = lum < 0.22;
+    var texHull = dark ? skinTone(sk.hull, 0.36) : skinTone(sk.hull, Math.max(lum, 0.30));
+    var texTurret = dark ? skinTone(sk.turret, 0.46) : skinTone(sk.turret, Math.max(skinLum(sk.turret), 0.38));
+    var glow = sk.glow !== undefined ? sk.glow : (dark ? mixHex(sk.hull, sk.sensor, 0.35) : sk.hull);
+    var glowK = sk.glowK || (dark ? 0.45 : 0.22);
+    var tex = makeSkinTexture(sk.pattern || 'plain', texHull, texTurret, sk.sensor);
+    [pv.hullMat, pv.turMat].forEach(function (m) {
+      m.map = tex; m.emissiveMap = tex;
+      m.color.setHex(0xffffff);
+      m.emissive.setHex(glow);
+      m.emissiveIntensity = glowK;
+      m.metalness = sk.metal; m.roughness = sk.rough;
+      m.transparent = !!sk.opacity; m.opacity = sk.opacity || 1;
+      m.needsUpdate = true;
+    });
+    pv.sensorMat.color.setHex(sk.sensor);
+    pv.sensorMat.emissive.setHex(sk.sensor);
+    pv.darkMat.color.setHex(sk.track || 0x14181e);
+    pv.rainbow = (sk.anim === 'rainbow');
+    var nm = document.getElementById('pvName');
+    var pk = document.getElementById('pvPerk');
+    var meta = skinMeta(sk.key);
+    if (nm) {
+      nm.innerHTML = sk.name + '<span class="rarityTag rar-' + meta.rarity + '">' +
+        RARITY_LABEL[meta.rarity] + '</span>';
+    }
+    if (pk) pk.textContent = meta.text || sk.desc;
+  }
+
+  function pvRender(dt) {
+    if (!pv || !pv.running) return;
+    pv.t += dt;
+    pv.g.rotation.y = Math.sin(pv.t * 0.55) * 0.6 + 0.3;
+    if (pv.rainbow) {
+      var hue = (pv.t * 0.16) % 1;
+      pv.hullMat.emissive.setHSL(hue, 0.95, 0.55);
+      pv.turMat.emissive.setHSL((hue + 0.35) % 1, 0.95, 0.55);
+      pv.hullMat.emissiveIntensity = 0.5 + 0.18 * Math.sin(pv.t * 5);
+      pv.turMat.emissiveIntensity = 0.55 + 0.18 * Math.sin(pv.t * 5 + 1.6);
+    }
+    pv.r.render(pv.sc, pv.cam);
+  }
+
   function applySkin(key) {
     var sk = SKINS_DATA[0];
     for (var i = 0; i < SKINS_DATA.length; i++) if (SKINS_DATA[i].key === key) sk = SKINS_DATA[i];
@@ -4532,6 +4667,8 @@ function initGame() {
     wheelMat.color.setHex(sk.wheel);
     barrelMat.color.setHex(sk.barrel);
     if (typeof game !== 'undefined') {
+      game.perkCd = (SKIN_META[sk.key] && SKIN_META[sk.key].cd ? SKIN_META[sk.key].cd * 0.5 : 0);
+      game.perkTick = 0;
       game.skinAnim = sk.anim ? {
         type: sk.anim,
         speed: sk.speed || 0.22,
@@ -6127,6 +6264,136 @@ function initGame() {
     { key: 'infinity',  name: 'INFINITY',   desc: 'Только за рекламу',       cost: 0, adOnly: 10, pattern: 'band', hull: 0x1a0033, turret: 0x330066, sensor: 0x00ffea, track: 0x0c0018, wheel: 0x22004a, barrel: 0x12002a, metal: 0.85, rough: 0.15, anim: 'pulse' }
   ];
 
+  // ===== РЕДКОСТЬ И СПОСОБНОСТИ СКИНОВ =====
+  var SKIN_META = {
+    // ЭПИЧЕСКИЕ — заметная боевая способность
+    tesla:      { rarity: 'epic', perk: 'chain',   cd: 6,  text: '⚡ Разряд по 3 врагам (20 м)' },
+    magma:      { rarity: 'epic', perk: 'aura',    cd: 0,  text: '🔥 Аура: 3 урона/с в радиусе 7 м' },
+    infinity:   { rarity: 'epic', perk: 'shield',  cd: 16, dur: 2.5, text: '🛡 Авто-щит 2.5 с каждые 16 с' },
+    mythic:     { rarity: 'epic', perk: 'rockets', cd: 9,  text: '🚀 Залп 3 самонаводящихся ракет' },
+    rainbow:    { rarity: 'epic', perk: 'nova',    cd: 10, text: '💥 Нова: 10 урона всем в 14 м' },
+    // РЕДКИЕ — пассивный бонус
+    neon:       { rarity: 'rare', perk: 'rate',    text: '+10% темп стрельбы' },
+    carbon:     { rarity: 'rare', perk: 'dmg',     text: '+12% урон' },
+    void:       { rarity: 'rare', perk: 'speed',   text: '+10% скорость' },
+    hextech:    { rarity: 'rare', perk: 'magnet',  text: '+60% радиус магнита' },
+    matrix:     { rarity: 'rare', perk: 'coins',   text: '+15% монет' },
+    crystal:    { rarity: 'rare', perk: 'shield',  cd: 14, dur: 1.5, text: '🛡 Мини-щит 1.5 с каждые 14 с' },
+    hologram:   { rarity: 'rare', perk: 'dodge',   text: '12% шанс уклониться от пули' }
+  };
+  var RARITY_LABEL = { common: 'ОБЫЧНЫЙ', rare: 'РЕДКИЙ', epic: 'ЭПИЧЕСКИЙ' };
+
+  function skinMeta(key) { return SKIN_META[key] || { rarity: 'common' }; }
+  function skinMul() {
+    var m = SKIN_META[game.skin] || {};
+    return {
+      dmg: m.perk === 'dmg' ? 1.12 : 1,
+      rate: m.perk === 'rate' ? 1.10 : 1,
+      speed: m.perk === 'speed' ? 1.10 : 1,
+      magnet: m.perk === 'magnet' ? 1.6 : 1,
+      coins: m.perk === 'coins' ? 1.15 : 1
+    };
+  }
+
+  function skinHit(en, dmg) {
+    if (!en || en.hp <= 0) return;
+    en.hp -= dmg;
+    spawnExplosion(en.mesh.position.clone().setY(1.2), 0x66ffff, 0.7);
+    if (en.hp <= 0) {
+      var i = enemies.indexOf(en);
+      if (i >= 0) enemyKilled(en, i);
+    }
+  }
+
+  function skinBolt(from, to) {
+    var steps = 6;
+    for (var i = 0; i <= steps; i++) {
+      var t2 = i / steps;
+      var p = new THREE.Vector3().lerpVectors(from, to, t2);
+      p.x += (Math.random() - 0.5) * 0.7;
+      p.y += (Math.random() - 0.5) * 0.5;
+      spawnExplosion(p, 0xaaffff, 0.5);
+    }
+  }
+
+  function skinChain() {
+    var list = enemies.filter(function (e) {
+      return tank.position.distanceTo(e.mesh.position) < 20;
+    }).sort(function (a, b) {
+      return tank.position.distanceTo(a.mesh.position) - tank.position.distanceTo(b.mesh.position);
+    }).slice(0, 3);
+    if (!list.length) return;
+    var dmg = Math.max(3, Math.round((1 + dmgBonus()) * 3));
+    var from = tank.position.clone().setY(3);
+    list.forEach(function (e) {
+      var to = e.mesh.position.clone().setY(1.2);
+      skinBolt(from, to);
+      skinHit(e, dmg);
+      from = to;
+    });
+    AudioEngine.impact();
+    showToast('⚡ РАЗРЯД TESLA');
+  }
+
+  function skinNova() {
+    var r = 14, hit = 0;
+    enemies.slice().forEach(function (e) {
+      if (tank.position.distanceTo(e.mesh.position) < r) { skinHit(e, 10); hit++; }
+    });
+    spawnExplosion(tank.position.clone().setY(1.5), 0xff66ff, 7);
+    if (hit) { AudioEngine.impact(); showToast('💥 НОВА ×' + hit); }
+  }
+
+  function skinRockets() {
+    var list = enemies.filter(function (e) {
+      return tank.position.distanceTo(e.mesh.position) < 45;
+    }).sort(function (a, b) {
+      return tank.position.distanceTo(a.mesh.position) - tank.position.distanceTo(b.mesh.position);
+    }).slice(0, 3);
+    if (!list.length) return;
+    list.forEach(function (e, i) {
+      var r = new THREE.Mesh(rocketGeo, rocketBodyMat);
+      r.position.copy(tank.position).setY(3);
+      r.position.x += (i - 1) * 1.2;
+      r.position.z -= 1.5;
+      attachGlow(r, rocketGlowMat, 2.0);
+      scene.add(enableGlow(r));
+      rockets.push({ mesh: r, dir: new THREE.Vector3(0, 0, -1), speed: 38, life: 4, damage: 4, target: { mesh: e.mesh } });
+    });
+    AudioEngine.rocket();
+    showToast('🚀 ЗАЛП РАКЕТ');
+  }
+
+  function skinAura() {
+    enemies.slice().forEach(function (e) {
+      if (tank.position.distanceTo(e.mesh.position) < 7) skinHit(e, 1.5);
+    });
+  }
+
+  function updateSkinPerk(dt) {
+    if (NET_ROLE === 'client') return;
+    var m = SKIN_META[game.skin];
+    if (!m || !m.perk) return;
+    if (m.perk === 'aura') {
+      game.perkTick = (game.perkTick || 0) + dt;
+      if (game.perkTick >= 0.5) { game.perkTick = 0; skinAura(); }
+      return;
+    }
+    if (m.perk === 'dmg' || m.perk === 'rate' || m.perk === 'speed' ||
+        m.perk === 'magnet' || m.perk === 'coins' || m.perk === 'dodge') return;
+    game.perkCd = (game.perkCd || 0) - dt;
+    if (game.perkCd > 0) return;
+    game.perkCd = m.cd || 10;
+    if (m.perk === 'chain') skinChain();
+    else if (m.perk === 'nova') skinNova();
+    else if (m.perk === 'rockets') skinRockets();
+    else if (m.perk === 'shield') {
+      game.shieldTime = Math.max(game.shieldTime, m.dur || 2);
+      showToast('🛡 СКИН-ЩИТ ' + (m.dur || 2) + 'с');
+      AudioEngine.wave();
+    }
+  }
+
   var DIA_UPGRADES = [
     { key: 'dmg', icon: '💥', name: 'DIAMOND DAMAGE', desc: 'Урон +1 навсегда',      base: 8,  levels: 3 },
     { key: 'hp',  icon: '❤️', name: 'DIAMOND ARMOR',  desc: 'Макс. HP +50 навсегда', base: 10, levels: 3 },
@@ -6165,7 +6432,7 @@ function initGame() {
   }
 
   function dmgMulK() { return (game.dmgBoostTime > 0) ? 3 : 1; }
-  function dmgTotal(b) { return ((b.damage || 1) + dmgBonus()) * dmgMulK(); }
+  function dmgTotal(b) { return ((b.damage || 1) + dmgBonus()) * dmgMulK() * skinMul().dmg; }
 
   var MODS_DATA = [
     { key: 'split',  name: 'SPLIT SHOT',  desc: 'Двойной выстрел под углом',      cost: 1200, icon: '⧉' },
@@ -6391,6 +6658,9 @@ function initGame() {
     var shopDiaEl = document.getElementById('shopDia');
     if (shopDiaEl) shopDiaEl.textContent = game.diamonds;
     shopGrid.innerHTML = '';
+    var _pvW = document.getElementById('skinPreviewWrap');
+    if (_pvW) _pvW.style.display = 'none';
+    if (pv) pv.running = false;
 
     if (currentTab === 'diamond') {
       DIA_UPGRADES.forEach(function(u) {
@@ -6765,6 +7035,20 @@ function initGame() {
         shopGrid.appendChild(div);
       });
     } else if (currentTab === 'skins') {
+      (function () {
+        var wrap = document.getElementById('skinPreviewWrap');
+        if (!wrap) return;
+        wrap.style.display = 'block';
+        var cv = document.getElementById('skinPreview');
+        if (!pv && cv) pv = initPreview(cv);
+        if (pv) {
+          pv.running = true;
+          pvResize();
+          var cur = null;
+          for (var i2 = 0; i2 < SKINS_DATA.length; i2++) if (SKINS_DATA[i2].key === game.skin) cur = SKINS_DATA[i2];
+          pvApply(cur || SKINS_DATA[0]);
+        }
+      })();
       SKINS_DATA.forEach(function(sk) {
         var owned = game.ownedSkins.indexOf(sk.key) >= 0;
         var equipped = game.skin === sk.key;
@@ -6774,16 +7058,24 @@ function initGame() {
         var wallet = isDia ? game.diamonds : game.totalCoins;
         var canAfford = !sk.chest && !isAd && wallet >= sk.cost;
         var priceTag = sk.chest ? '🎁 СУНДУК' : (isAd ? ('▶ ' + adProg + '/' + sk.adOnly) : ((isDia ? '💎 ' : '🪙 ') + sk.cost));
+        var meta = skinMeta(sk.key);
         var div = document.createElement('div');
-        div.className = 'upgrade' + (equipped ? ' owned' : '') + (!owned && !canAfford && !isAd ? ' locked' : '');
+        div.className = 'upgrade' + (equipped ? ' owned' : '') +
+          (!owned && !canAfford && !isAd ? ' locked' : '') +
+          (meta.rarity === 'epic' ? ' epicCard' : '');
+        div.addEventListener('click', function () { pvApply(sk); }, true);
+        div.addEventListener('touchstart', function () { pvApply(sk); }, { passive: true, capture: true });
         var c1 = new THREE.Color(sk.hull).getStyle();
         var c2 = new THREE.Color(sk.turret).getStyle();
         var c3 = new THREE.Color(sk.sensor).getStyle();
         div.innerHTML =
           '<div class="skinSwatch" style="background:linear-gradient(140deg,' + c1 + ' 0%,' + c2 + ' 62%,' + c3 + ' 100%)"></div>' +
           '<div class="info">' +
-            '<div class="name">' + (sk.anim ? '✨ ' : '') + sk.name + (equipped ? ' ✓' : '') + '</div>' +
+            '<div class="name">' + (sk.anim ? '✨ ' : '') + sk.name +
+              '<span class="rarityTag rar-' + meta.rarity + '">' + RARITY_LABEL[meta.rarity] + '</span>' +
+              (equipped ? ' ✓' : '') + '</div>' +
             '<div class="desc">' + sk.desc + '</div>' +
+            (meta.text ? '<div class="perkLine">' + meta.text + '</div>' : '') +
             '<div class="level">' + (owned ? (equipped ? 'ACTIVE' : 'НАЖМИ ЧТОБЫ НАДЕТЬ') : 'SKIN') + '</div>' +
           '</div>' +
           '<div class="cost">' + (owned ? (equipped ? 'ACTIVE' : 'EQUIP') : priceTag) + '</div>';
@@ -7794,6 +8086,7 @@ function initGame() {
   }
   bindClick(document.getElementById('startBtn'), startGame);
   bindClick(document.getElementById('continueBtn'), function() {
+    if (pv) pv.running = false;
     if (shopFromPause) {
       shopFromPause = false;
       resumeGame();
@@ -7994,6 +8287,7 @@ function initGame() {
 
     if (game.state === 'playing') updateGame(dt);
     updateSkinAnim(dt);
+    pvRender(dt);
 
     wheels.forEach(function(w) { w.rotation.x = wheelSpin; });
 
@@ -8194,7 +8488,7 @@ function initGame() {
     var spdMul = 1 + game.upgrades.speed * 0.2;
     if (game.armor === 'heavy') spdMul *= 0.85;
     if (game.freezeTimer > 0) { game.freezeTimer -= dt; spdMul *= 0.45; }
-    var moveSpd = 8 * spdMul * slowMul * (1 + (game.diaUp.spd || 0) * 0.1);
+    var moveSpd = 8 * spdMul * slowMul * (1 + (game.diaUp.spd || 0) * 0.1) * skinMul().speed;
 
     var dirX = inputX * moveSpd;
     var dirZ = inputZ * moveSpd;
@@ -8281,7 +8575,8 @@ function initGame() {
     game.fireCooldown -= dt;
     if (game.dmgBoostTime > 0) game.dmgBoostTime -= dt;
     if (game.rateBoostTime > 0) game.rateBoostTime -= dt;
-    var baseFireDelay = 0.35 - game.upgrades.fireRate * 0.05;
+    updateSkinPerk(dt);
+    var baseFireDelay = (0.35 - game.upgrades.fireRate * 0.05) / skinMul().rate;
     if (game.rapidFire > 0) baseFireDelay *= 0.4;
     if (game.weapon === 'rocket') baseFireDelay = 0.8;
     if (game.weapon === 'laser') baseFireDelay = 0.24;
@@ -8812,6 +9107,10 @@ function initGame() {
           AudioEngine.impact();
           spawnExplosion(eb.mesh.position.clone(), 0x66ddff, 1.6);
         }
+        if (NET_ROLE !== 'client' && game.shieldTime <= 0 && skinMeta(game.skin).perk === 'dodge' && Math.random() < 0.12) {
+          showToast('💨 УКЛОНЕНИЕ');
+          continue;
+        }
         if (NET_ROLE !== 'client' && game.shieldTime <= 0 && hurtPlayer(eb.damage || 10)) return;
         continue;
       }
@@ -8819,7 +9118,7 @@ function initGame() {
     }
 
     // ===== БОНУСЫ =====
-    var magnetR = game.upgrades.magnet > 0 ? 3 + game.upgrades.magnet * 1.5 : 0;
+    var magnetR = (game.upgrades.magnet > 0 ? 3 + game.upgrades.magnet * 1.5 : 0) * skinMul().magnet;
     for (var pi = pickups.length - 1; pi >= 0; pi--) {
       var pk = pickups[pi];
       pk.mesh.rotation.y += dt * 2;
@@ -8855,7 +9154,7 @@ function initGame() {
           game.hp = Math.min(game.maxHp, game.hp + 25);
           showToast('+25 HP ❤️');
         } else if (pk.type === 'coin') {
-          game.coins += 5 * (game.coinMul || 1);
+          game.coins += 5 * (game.coinMul || 1) * skinMul().coins;
           if (game.mode === 'race') game.raceCoins++;
           missionProgress('coins', 1);
           showToast('+5 🪙');
@@ -8959,6 +9258,7 @@ function initGame() {
   });
 
   window.addEventListener('resize', function() {
+    if (pv && pv.running) pvResize();
     camera.aspect = window.innerWidth / window.innerHeight;
     camera.updateProjectionMatrix();
     renderer.setSize(window.innerWidth, window.innerHeight);

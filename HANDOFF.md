@@ -3,11 +3,22 @@
 > Этот файл — «сохранёнка» проекта. Открой новый чат, прикрепи/процитируй его (или дай агенту путь/ссылку),
 > и работа продолжится с того же места без потери контекста.
 
-**Актуально на:** 2026-11-30 · **Версия:** v5.1 · **versionCode:** 26
+**Актуально на:** 2026-11-30 · **Версия:** v5.2 · **versionCode:** 27
 
 ---
 
 ## 0. v4.0 — что добавлено (свежее)
+
+### v5.2 — редкость скинов + 3D-превью
+**SKIN_META** (рядом с SKINS_DATA): `{ rarity, perk, cd, dur, text }` для 12 скинов.
+Эпические: tesla/chain, magma/aura, infinity/shield, mythic/rockets, rainbow/nova.
+Редкие: neon/rate, carbon/dmg, void/speed, hextech/magnet, matrix/coins, crystal/shield, hologram/dodge.
+**`updateSkinPerk(dt)`** вызывается из updateGame: аура тикает раз в 0.5 с, остальные — по кулдауну.
+**`skinMul()`** даёт множители dmg/rate/speed/magnet/coins, вшиты в `dmgTotal`, `baseFireDelay`,
+`moveSpd`, `magnetR`, подбор монет. Уклонение — в ветке попадания вражеской пули.
+**3D-превью:** `initPreview(canvas)` строит отдельную мини-сцену (свой renderer, 4 источника света),
+`pvApply(sk)` переиспользует `skinTone`/`makeSkinTexture`/glow-логику, `pvRender(dt)` крутит танк
+и вызывается из главного цикла только когда `pv.running` (магазин открыт на вкладке SKINS).
 
 ### v5.1 — видимость скинов + вёрстка
 **Проблема:** тёмные скины (VOID, CARBON, MATRIX, RAINBOW и др.) выглядели чёрными, прозрачные —
