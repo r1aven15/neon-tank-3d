@@ -1,0 +1,4 @@
+# signing key and build artifacts must never be published
+neontank.keystore
+android/build/
+android/assets/
