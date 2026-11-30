@@ -717,16 +717,71 @@
   }
   #coopStatus { font-size: 12px; color: #ffd166; min-height: 16px; margin-bottom: 8px; text-align: center; }
   #skinPreviewWrap {
-    display: none; width: 100%; max-width: 340px; margin: 0 auto 10px;
+    display: none; width: 100%; max-width: 340px; margin: 0 auto 6px;
     flex: 0 0 auto; align-self: center;
     border-radius: 16px; overflow: hidden; position: relative;
     background: radial-gradient(circle at 50% 35%, rgba(0,60,80,0.55), rgba(0,8,16,0.9));
     border: 2px solid rgba(0,255,255,0.28);
   }
-  #skinPreview { width: 100%; height: 150px; display: block; touch-action: pan-y; }
-  #pvInfo { padding: 6px 10px 9px; text-align: center; }
+  #skinPreview { width: 100%; height: 118px; display: block; touch-action: pan-y; }
+  #pvInfo { padding: 4px 10px 7px; text-align: center; }
   #pvName { color: #fff; font-weight: 900; font-size: 14px; letter-spacing: 2px; }
   #pvPerk { font-size: 11px; color: #9fe8ff; margin-top: 2px; letter-spacing: 0.4px; }
+  #skinFilters {
+    display: flex; gap: 6px; width: 100%; justify-content: center; margin: 2px 0 8px;
+    flex-wrap: wrap;
+  }
+  .skinFilterBtn {
+    background: rgba(0,40,60,0.6); color: #7fd8e8; border: 1px solid rgba(0,255,255,0.3);
+    border-radius: 10px; padding: 6px 11px; font-size: 11px; font-weight: 800;
+    letter-spacing: 1px; cursor: pointer; font-family: inherit;
+  }
+  .skinFilterBtn.active {
+    background: linear-gradient(135deg, #00e5ff, #00a2c7); color: #001218;
+    border-color: #6ff5ff; box-shadow: 0 0 14px rgba(0,229,255,0.55);
+  }
+  #skinList {
+    display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px; width: 100%;
+  }
+  .skinCard {
+    display: flex; align-items: center; gap: 8px; padding: 8px 9px;
+    background: linear-gradient(135deg, rgba(10,24,36,0.95), rgba(6,14,24,0.95));
+    border: 2px solid rgba(0,255,255,0.22); border-radius: 12px;
+    cursor: pointer; text-align: left; min-height: 74px;
+  }
+  .skinCard.equipped { border-color: #00ffaa; box-shadow: 0 0 14px rgba(0,255,170,0.35); }
+  .skinCard.locked { opacity: 0.55; }
+  .skinCard.epicCard { border-color: rgba(200,90,255,0.6); box-shadow: 0 0 12px rgba(190,80,255,0.28); }
+  .skinCard.epicCard.equipped { border-color: #00ffaa; }
+  .skinCard:active { transform: scale(0.97); }
+  .scSw {
+    width: 42px; height: 42px; border-radius: 9px; flex: 0 0 42px;
+    border: 1px solid rgba(255,255,255,0.25);
+  }
+  .scBody { min-width: 0; flex: 1; }
+  .scName {
+    color: #fff; font-weight: 900; font-size: 12px; letter-spacing: 0.8px;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .scRar {
+    display: inline-block; font-size: 8px; font-weight: 900; letter-spacing: 0.8px;
+    padding: 1px 5px; border-radius: 5px; margin: 2px 0 3px;
+  }
+  .scPrice { font-size: 11px; font-weight: 800; color: #ffd166; }
+  .scPrice:empty { display: none; }
+  #pvLvl { margin-top: 6px; display: flex; gap: 8px; justify-content: center; align-items: center; }
+  #pvLvlBtn {
+    background: linear-gradient(135deg, #ffcc33, #ff9900); color: #241000; border: none;
+    border-radius: 9px; padding: 6px 12px; font-weight: 900; font-size: 11px;
+    letter-spacing: 0.6px; cursor: pointer; font-family: inherit;
+  }
+  #pvLvlBtn.maxed { background: rgba(120,140,160,0.25); color: #9fb4c4; cursor: default; }
+  #pvLvlText { font-size: 11px; color: #ffd166; font-weight: 800; }
+  #pvSet { font-size: 10px; margin-top: 5px; line-height: 1.35; }
+  #pvSet.on { color: #4dffa6; font-weight: 800; }
+  #pvSet.off { color: #8fa9b8; }
+
   .rarityTag {
     display: inline-block; font-size: 9px; font-weight: 900; letter-spacing: 1.4px;
     padding: 2px 7px; border-radius: 7px; margin-left: 6px; vertical-align: middle;
@@ -1049,7 +1104,7 @@
   <div id="promoStatus" class="promoStatus"></div>
   <button class="primary" id="setResetBtn" style="margin-top:8px;border-color:#ff5a78;color:#ffd6dd;background:rgba(255,60,90,0.18);box-shadow:none">СБРОСИТЬ ПРОГРЕСС</button>
   <button class="primary" id="setBackBtn" style="margin-top:6px">← НАЗАД</button>
-  <div class="ver">NEON TANK 3D · v5.2</div>
+  <div class="ver">NEON TANK 3D · v5.3</div>
 </div>
 
 <div id="adOverlay" class="hidden">
@@ -1091,6 +1146,8 @@
     <div id="pvInfo">
       <div id="pvName">—</div>
       <div id="pvPerk"></div>
+      <div id="pvSet"></div>
+      <div id="pvLvl"></div>
     </div>
   </div>
   <div id="shopGrid"></div>
@@ -4531,6 +4588,7 @@ function initGame() {
 
   // ===================== 3D-ПРЕВЬЮ СКИНА =====================
   var pv = null;
+  var skinFilter = 'all';
 
   function initPreview(canvas) {
     if (typeof THREE === 'undefined') return null;
@@ -4619,6 +4677,52 @@ function initGame() {
         RARITY_LABEL[meta.rarity] + '</span>';
     }
     if (pk) pk.textContent = meta.text || sk.desc;
+
+    var stEl = document.getElementById('pvSet');
+    var sb = SET_BONUS[sk.key];
+    if (stEl) {
+      if (!sb) { stEl.textContent = ''; stEl.className = ''; }
+      else if (game.armor === sb.armor) {
+        stEl.className = 'on';
+        stEl.textContent = '✅ ' + sb.name + ': ' + sb.desc;
+      } else {
+        stEl.className = 'off';
+        stEl.textContent = '🔗 КОМПЛЕКТ: надень ' + ARMOR_NAME[sb.armor] + ' броню → ' + sb.desc;
+      }
+    }
+
+    var lvEl = document.getElementById('pvLvl');
+    if (lvEl) {
+      lvEl.innerHTML = '';
+      if (meta.rarity === 'epic') {
+        var lv = skinLvOf(sk.key);
+        var tEl = document.createElement('span');
+        tEl.id = 'pvLvlText';
+        tEl.textContent = 'УРОВЕНЬ ' + lv + '/3';
+        lvEl.appendChild(tEl);
+        var bEl = document.createElement('button');
+        bEl.id = 'pvLvlBtn';
+        if (lv >= 3) {
+          bEl.className = 'maxed';
+          bEl.textContent = 'МАКС';
+        } else {
+          var cost = skinLvCost(lv);
+          bEl.textContent = '⬆ УЛУЧШИТЬ ' + cost + ' 🪙';
+          bEl.addEventListener('click', function (e) {
+            e.stopPropagation();
+            var c2 = skinLvCost(skinLvOf(sk.key));
+            if (game.totalCoins < c2) { showToast('НЕ ХВАТАЕТ МОНЕТ'); return; }
+            game.totalCoins -= c2;
+            game.skinLv[sk.key] = skinLvOf(sk.key) + 1;
+            saveProgress();
+            AudioEngine.pickup();
+            showToast('⬆ ' + sk.name + ' УР.' + game.skinLv[sk.key]);
+            renderShop();
+          });
+        }
+        lvEl.appendChild(bEl);
+      }
+    }
   }
 
   function pvRender(dt) {
@@ -6007,6 +6111,7 @@ function initGame() {
     ownedWeaponSkins: ['steel'],
     dmgBoostTime: 0, rateBoostTime: 0, tempWeapon: null,
     adminMode: false, redeemedCodes: [],
+    skinLv: {},
     diff: 'normal'
   };
 
@@ -6042,6 +6147,7 @@ function initGame() {
       if (p.weaponSkin) game.weaponSkin = p.weaponSkin;
       if (p.ownedWeaponSkins) game.ownedWeaponSkins = p.ownedWeaponSkins;
       if (p.redeemedCodes) game.redeemedCodes = p.redeemedCodes;
+      if (p.skinLv) game.skinLv = p.skinLv;
       if (p.diff && DIFFICULTY[p.diff]) game.diff = p.diff;
       if (p.adminMode) game.adminMode = true;
       if (game.ownedWeaponSkins.indexOf('steel') < 0) game.ownedWeaponSkins.push('steel');
@@ -6082,6 +6188,7 @@ function initGame() {
         ownedWeaponSkins: game.ownedWeaponSkins,
         adminMode: game.adminMode,
         redeemedCodes: game.redeemedCodes,
+        skinLv: game.skinLv,
         diff: game.diff
       }));
     } catch(e) {}
@@ -6281,6 +6388,27 @@ function initGame() {
     crystal:    { rarity: 'rare', perk: 'shield',  cd: 14, dur: 1.5, text: '🛡 Мини-щит 1.5 с каждые 14 с' },
     hologram:   { rarity: 'rare', perk: 'dodge',   text: '12% шанс уклониться от пули' }
   };
+  // ===== СЕТ-БОНУС: скин + подходящая броня =====
+  var SET_BONUS = {
+    tesla:    { armor: 'heavy',  name: 'ТЕСЛА-КОМПЛЕКТ',     desc: 'разряд бьёт 4 цели в 24 м',  chainN: 4, chainR: 24 },
+    magma:    { armor: 'heavy',  name: 'МАГМА-КОМПЛЕКТ',     desc: 'аура 9 м и ×1.5 урона',      auraR: 9, auraMul: 1.5 },
+    infinity: { armor: 'medium', name: 'ИНФИНИТИ-КОМПЛЕКТ',  desc: 'щит 3.5 с',                  shieldDur: 3.5 },
+    mythic:   { armor: 'medium', name: 'МИФИК-КОМПЛЕКТ',     desc: '4 ракеты в залпе',           rockets: 4 },
+    rainbow:  { armor: 'light',  name: 'РАДУГА-КОМПЛЕКТ',    desc: 'нова 18 м, 15 урона',        novaR: 18, novaDmg: 15 }
+  };
+  var ARMOR_NAME = { light: 'ЛЁГКАЯ', medium: 'СРЕДНЯЯ', heavy: 'ТЯЖЁЛАЯ' };
+
+  function setActive() {
+    var sb = SET_BONUS[game.skin];
+    return (sb && game.armor === sb.armor) ? sb : null;
+  }
+  function skinLvOf(key) { return (game.skinLv && game.skinLv[key]) || 1; }
+  function skinLvCost(lv) { return lv >= 3 ? 0 : (lv === 1 ? 800 : 2500); }
+  function skinLvMul() {
+    var lv = skinLvOf(game.skin);
+    return { cd: 1 - 0.2 * (lv - 1), dmg: 1 + 0.25 * (lv - 1) };
+  }
+
   var RARITY_LABEL = { common: 'ОБЫЧНЫЙ', rare: 'РЕДКИЙ', epic: 'ЭПИЧЕСКИЙ' };
 
   function skinMeta(key) { return SKIN_META[key] || { rarity: 'common' }; }
@@ -6317,13 +6445,16 @@ function initGame() {
   }
 
   function skinChain() {
+    var sb = setActive();
+    var r = (sb && sb.chainR) || 20;
+    var n = (sb && sb.chainN) || 3;
     var list = enemies.filter(function (e) {
-      return tank.position.distanceTo(e.mesh.position) < 20;
+      return tank.position.distanceTo(e.mesh.position) < r;
     }).sort(function (a, b) {
       return tank.position.distanceTo(a.mesh.position) - tank.position.distanceTo(b.mesh.position);
-    }).slice(0, 3);
+    }).slice(0, n);
     if (!list.length) return;
-    var dmg = Math.max(3, Math.round((1 + dmgBonus()) * 3));
+    var dmg = Math.max(3, Math.round((1 + dmgBonus()) * 3 * skinLvMul().dmg));
     var from = tank.position.clone().setY(3);
     list.forEach(function (e) {
       var to = e.mesh.position.clone().setY(1.2);
@@ -6336,20 +6467,24 @@ function initGame() {
   }
 
   function skinNova() {
-    var r = 14, hit = 0;
+    var sb = setActive();
+    var r = (sb && sb.novaR) || 14;
+    var nd = ((sb && sb.novaDmg) || 10) * skinLvMul().dmg;
+    var hit = 0;
     enemies.slice().forEach(function (e) {
-      if (tank.position.distanceTo(e.mesh.position) < r) { skinHit(e, 10); hit++; }
+      if (tank.position.distanceTo(e.mesh.position) < r) { skinHit(e, nd); hit++; }
     });
     spawnExplosion(tank.position.clone().setY(1.5), 0xff66ff, 7);
     if (hit) { AudioEngine.impact(); showToast('💥 НОВА ×' + hit); }
   }
 
   function skinRockets() {
+    var sb2 = setActive();
     var list = enemies.filter(function (e) {
       return tank.position.distanceTo(e.mesh.position) < 45;
     }).sort(function (a, b) {
       return tank.position.distanceTo(a.mesh.position) - tank.position.distanceTo(b.mesh.position);
-    }).slice(0, 3);
+    }).slice(0, (sb2 && sb2.rockets) || 3);
     if (!list.length) return;
     list.forEach(function (e, i) {
       var r = new THREE.Mesh(rocketGeo, rocketBodyMat);
@@ -6365,8 +6500,11 @@ function initGame() {
   }
 
   function skinAura() {
+    var sb = setActive();
+    var r = (sb && sb.auraR) || 7;
+    var d = 1.5 * ((sb && sb.auraMul) || 1) * skinLvMul().dmg;
     enemies.slice().forEach(function (e) {
-      if (tank.position.distanceTo(e.mesh.position) < 7) skinHit(e, 1.5);
+      if (tank.position.distanceTo(e.mesh.position) < r) skinHit(e, d);
     });
   }
 
@@ -6383,13 +6521,15 @@ function initGame() {
         m.perk === 'magnet' || m.perk === 'coins' || m.perk === 'dodge') return;
     game.perkCd = (game.perkCd || 0) - dt;
     if (game.perkCd > 0) return;
-    game.perkCd = m.cd || 10;
+    game.perkCd = (m.cd || 10) * skinLvMul().cd;
     if (m.perk === 'chain') skinChain();
     else if (m.perk === 'nova') skinNova();
     else if (m.perk === 'rockets') skinRockets();
     else if (m.perk === 'shield') {
-      game.shieldTime = Math.max(game.shieldTime, m.dur || 2);
-      showToast('🛡 СКИН-ЩИТ ' + (m.dur || 2) + 'с');
+      var sbS = setActive();
+      var dur = (sbS && sbS.shieldDur) || m.dur || 2;
+      game.shieldTime = Math.max(game.shieldTime, dur);
+      showToast('🛡 СКИН-ЩИТ ' + dur + 'с');
       AudioEngine.wave();
     }
   }
@@ -7045,11 +7185,52 @@ function initGame() {
           pv.running = true;
           pvResize();
           var cur = null;
-          for (var i2 = 0; i2 < SKINS_DATA.length; i2++) if (SKINS_DATA[i2].key === game.skin) cur = SKINS_DATA[i2];
+          for (var i2 = 0; i2 < SKINS_DATA.length; i2++) {
+            var cand = SKINS_DATA[i2];
+            if (cand.key !== game.skin) continue;
+            if (skinFilter === 'all' || skinMeta(cand.key).rarity === skinFilter) cur = cand;
+          }
+          if (!cur) {
+            for (var i3 = 0; i3 < SKINS_DATA.length; i3++) {
+              if (skinFilter === 'all' || skinMeta(SKINS_DATA[i3].key).rarity === skinFilter) { cur = SKINS_DATA[i3]; break; }
+            }
+          }
           pvApply(cur || SKINS_DATA[0]);
         }
       })();
-      SKINS_DATA.forEach(function(sk) {
+
+      // фильтры по редкости
+      var FILTERS = [
+        { k: 'all',    n: 'ВСЕ' },
+        { k: 'epic',   n: '⚡ ЭПИК' },
+        { k: 'rare',   n: '◆ РЕДКИЕ' },
+        { k: 'common', n: 'ОБЫЧНЫЕ' }
+      ];
+      var fRow = document.createElement('div');
+      fRow.id = 'skinFilters';
+      FILTERS.forEach(function (f) {
+        var cnt = SKINS_DATA.filter(function (x) { return f.k === 'all' || skinMeta(x.key).rarity === f.k; }).length;
+        var b = document.createElement('button');
+        b.className = 'skinFilterBtn' + (skinFilter === f.k ? ' active' : '');
+        b.textContent = f.n + ' ' + cnt;
+        b.addEventListener('click', function (e) {
+          e.stopPropagation();
+          skinFilter = f.k;
+          renderShop();
+          var sh = document.getElementById('shop');
+          if (sh) sh.scrollTop = 0;
+        });
+        fRow.appendChild(b);
+      });
+      shopGrid.appendChild(fRow);
+
+      var list = document.createElement('div');
+      list.id = 'skinList';
+      shopGrid.appendChild(list);
+
+      SKINS_DATA.filter(function (sk) {
+        return skinFilter === 'all' || skinMeta(sk.key).rarity === skinFilter;
+      }).forEach(function (sk) {
         var owned = game.ownedSkins.indexOf(sk.key) >= 0;
         var equipped = game.skin === sk.key;
         var isDia = sk.currency === 'diamonds';
@@ -7057,31 +7238,31 @@ function initGame() {
         var adProg = game.adSkins[sk.key] || 0;
         var wallet = isDia ? game.diamonds : game.totalCoins;
         var canAfford = !sk.chest && !isAd && wallet >= sk.cost;
-        var priceTag = sk.chest ? '🎁 СУНДУК' : (isAd ? ('▶ ' + adProg + '/' + sk.adOnly) : ((isDia ? '💎 ' : '🪙 ') + sk.cost));
+        var priceTag = sk.chest ? '🎁' : (isAd ? ('▶ ' + adProg + '/' + sk.adOnly) : ((isDia ? '💎' : '🪙') + sk.cost));
         var meta = skinMeta(sk.key);
         var div = document.createElement('div');
-        div.className = 'upgrade' + (equipped ? ' owned' : '') +
+        div.className = 'skinCard' + (equipped ? ' equipped' : '') +
           (!owned && !canAfford && !isAd ? ' locked' : '') +
           (meta.rarity === 'epic' ? ' epicCard' : '');
         div.addEventListener('click', function () { pvApply(sk); }, true);
         div.addEventListener('touchstart', function () { pvApply(sk); }, { passive: true, capture: true });
+
         var c1 = new THREE.Color(sk.hull).getStyle();
         var c2 = new THREE.Color(sk.turret).getStyle();
         var c3 = new THREE.Color(sk.sensor).getStyle();
+        var lv = skinLvOf(sk.key);
         div.innerHTML =
-          '<div class="skinSwatch" style="background:linear-gradient(140deg,' + c1 + ' 0%,' + c2 + ' 62%,' + c3 + ' 100%)"></div>' +
-          '<div class="info">' +
-            '<div class="name">' + (sk.anim ? '✨ ' : '') + sk.name +
-              '<span class="rarityTag rar-' + meta.rarity + '">' + RARITY_LABEL[meta.rarity] + '</span>' +
-              (equipped ? ' ✓' : '') + '</div>' +
-            '<div class="desc">' + sk.desc + '</div>' +
-            (meta.text ? '<div class="perkLine">' + meta.text + '</div>' : '') +
-            '<div class="level">' + (owned ? (equipped ? 'ACTIVE' : 'НАЖМИ ЧТОБЫ НАДЕТЬ') : 'SKIN') + '</div>' +
-          '</div>' +
-          '<div class="cost">' + (owned ? (equipped ? 'ACTIVE' : 'EQUIP') : priceTag) + '</div>';
+          '<div class="scSw" style="background:linear-gradient(140deg,' + c1 + ' 0%,' + c2 + ' 62%,' + c3 + ' 100%)"></div>' +
+          '<div class="scBody">' +
+            '<div class="scName">' + sk.name + (equipped ? ' ✓' : '') + '</div>' +
+            '<div class="scRar rar-' + meta.rarity + '">' + RARITY_LABEL[meta.rarity] +
+              (meta.rarity === 'epic' ? ' · УР.' + lv : '') + '</div>' +
+            '<div class="scPrice">' + (owned ? (equipped ? 'АКТИВЕН' : 'НАДЕТЬ') : priceTag) + '</div>' +
+          '</div>';
+
         if (owned) {
           if (!equipped) {
-            div.addEventListener('click', function(e) {
+            div.addEventListener('click', function (e) {
               e.stopPropagation();
               game.skin = sk.key;
               applySkin(sk.key);
@@ -7089,7 +7270,7 @@ function initGame() {
             });
           }
         } else if (isAd) {
-          div.addEventListener('click', function(e) {
+          div.addEventListener('click', function (e) {
             e.stopPropagation();
             var cur = game.adSkins[sk.key] || 0;
             adShow('СКИН ' + sk.name + ' · ' + (cur + 1) + '/' + sk.adOnly, function () {
@@ -7107,7 +7288,7 @@ function initGame() {
             });
           });
         } else if (canAfford) {
-          div.addEventListener('click', function(e) {
+          div.addEventListener('click', function (e) {
             e.stopPropagation();
             var curWallet = sk.currency === 'diamonds' ? game.diamonds : game.totalCoins;
             if (curWallet >= sk.cost) {
@@ -7120,7 +7301,7 @@ function initGame() {
             }
           });
         }
-        shopGrid.appendChild(div);
+        list.appendChild(div);
       });
       // палитра покраски
       (function() {
