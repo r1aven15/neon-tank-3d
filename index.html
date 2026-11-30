@@ -1277,6 +1277,36 @@ var AudioEngine = (function() {
     n.connect(nf); nf.connect(ng); ng.connect(sfxBus); n.start(t); n.stop(t + 0.31);
   }
 
+  function chestOpen() {
+    if (!live()) return;
+    var t = ctx.currentTime;
+    for (var i = 0; i < 6; i++) {
+      var o = ctx.createOscillator(), g = ctx.createGain();
+      o.type = 'square'; o.frequency.value = 620 + i * 60;
+      var st = t + i * 0.055;
+      g.gain.setValueAtTime(0.0001, st);
+      g.gain.linearRampToValueAtTime(0.05, st + 0.005);
+      g.gain.exponentialRampToValueAtTime(0.001, st + 0.05);
+      o.connect(g); g.connect(sfxBus);
+      o.start(st); o.stop(st + 0.055);
+    }
+  }
+
+  function chestPick() {
+    if (!live()) return;
+    var t = ctx.currentTime;
+    [784, 1046, 1568, 2093].forEach(function(freq, i) {
+      var o = ctx.createOscillator(), g = ctx.createGain();
+      o.type = 'triangle'; o.frequency.value = freq;
+      var st = t + i * 0.045;
+      g.gain.setValueAtTime(0.0001, st);
+      g.gain.linearRampToValueAtTime(0.13, st + 0.01);
+      g.gain.exponentialRampToValueAtTime(0.001, st + 0.3);
+      o.connect(g); g.connect(sfxBus); g.connect(revSend);
+      o.start(st); o.stop(st + 0.32);
+    });
+  }
+
   function pickup() {
     if (!live()) return;
     var t = ctx.currentTime;
@@ -1508,6 +1538,7 @@ var AudioEngine = (function() {
     isOn: function() { return playing; },
     fire: fire, explosion: explosion, wood: wood, pickup: pickup,
     hurt: hurt, enemyDeath: enemyDeath, rocket: rocket, bossRoar: bossRoar,
+    chestOpen: chestOpen, chestPick: chestPick,
     setIntensity: setIntensity, setBoss: setBoss, setTension: setTension,
     wave: wave, combo: combo, burn: burn, impact: impact,
     rail: rail, pauseSfx: pauseSfx, minePlace: minePlace, freeze: freeze
@@ -1943,6 +1974,10 @@ function initGame() {
     clearTrees(); clearHouses(); clearRocks(); clearHazards();
     buildHouse(-15, -12);
     buildHouse(14, -14);
+    buildHouse(18, 9);
+    buildHouse(-19, 11);
+    buildHouse(-4, -19);
+    buildHouse(8, 17);
     var treeCount = loc === 'lava' ? 12 : 20;
     for (var ti = 0; ti < treeCount; ti++) {
       var tx = rand(-35, 35), tz = rand(-35, 35);
@@ -2621,6 +2656,13 @@ function initGame() {
     if (typeof game !== 'undefined' && game.paint) {
       hullMat.color.setHex(game.paint);
       turretMat.color.setHex(game.paint);
+      if (typeof pets !== 'undefined') {
+        pets.forEach(function(pt) {
+          pt.mesh.children.forEach(function(ch) {
+            if (ch.material && ch.material.metalness > 0.5) ch.material.color.setHex(game.paint);
+          });
+        });
+      }
     }
   }
 
@@ -3003,7 +3045,7 @@ function initGame() {
     }
     if (!type) type = pickEnemyType();
     var base = ENEMY_TYPES[type] || ENEMY_TYPES.grunt;
-    var elite = game.distance > 30 && Math.random() < 0.09;
+    var elite = game.distance > 30 && Math.random() < 0.14;
     var color = elite ? 0xd8a020 : base.color;
 
     var group = new THREE.Group();
@@ -3082,8 +3124,8 @@ function initGame() {
     group.scale.setScalar(base.scale * (elite ? 1.15 : 1));
     scene.add(group);
 
-    var hp = Math.max(1, Math.round(base.hp * (1 + game.distance / 240)));
-    if (elite) hp = Math.round(hp * 2.5);
+    var hp = Math.max(2, Math.round(base.hp * (1 + game.distance / 80 + game.wave * 0.12)));
+    if (elite) hp = Math.round(hp * 3);
     enemies.push({
       mesh: group, type: type, elite: elite,
       turret: enTurret, muzzle: enMuzzle,
@@ -3134,15 +3176,15 @@ function initGame() {
   // ===== МИНИ-БОССЫ =====
   var miniBosses = [];
   var MINI_TYPES = {
-    hunter:  { hp: 34, speed: 3.8, color: 0xff2f55, shell: 0x4a1018, coins: 22, score: 400, name: 'HUNTER',  model: 'hunter', loc: 'green',
+    hunter:  { hp: 55, speed: 3.8, color: 0xff2f55, shell: 0x4a1018, coins: 22, score: 400, name: 'HUNTER',  model: 'hunter', loc: 'green',
                shots: 3, spread: 0.14, dmg: 6, bullet: 26, cd: [1.6, 2.3] },
-    warden:  { hp: 54, speed: 1.5, color: 0xa64bff, shell: 0x2a1240, coins: 30, score: 600, name: 'WARDEN',  model: 'warden', loc: 'green',
+    warden:  { hp: 80, speed: 1.5, color: 0xa64bff, shell: 0x2a1240, coins: 30, score: 600, name: 'WARDEN',  model: 'warden', loc: 'green',
                shots: 8, spread: 0, radial: true, dmg: 4, bullet: 17, cd: [2.4, 3.2] },
-    raider:  { hp: 26, speed: 4.9, color: 0xffa020, shell: 0x4a3208, coins: 26, score: 450, name: 'RAIDER',  model: 'hunter', loc: 'desert',
+    raider:  { hp: 45, speed: 4.9, color: 0xffa020, shell: 0x4a3208, coins: 26, score: 450, name: 'RAIDER',  model: 'hunter', loc: 'desert',
                shots: 2, spread: 0.06, dmg: 7, bullet: 32, cd: [1.0, 1.6] },
-    glacier: { hp: 66, speed: 1.3, color: 0x66ddff, shell: 0x123039, coins: 36, score: 700, name: 'GLACIER', model: 'warden', loc: 'snow',
+    glacier: { hp: 95, speed: 1.3, color: 0x66ddff, shell: 0x123039, coins: 36, score: 700, name: 'GLACIER', model: 'warden', loc: 'snow',
                shots: 5, spread: 0.17, dmg: 6, bullet: 15, cd: [1.9, 2.7] },
-    molten:  { hp: 60, speed: 1.7, color: 0xff5a1e, shell: 0x2e1206, coins: 34, score: 650, name: 'MOLTEN',  model: 'warden', loc: 'lava',
+    molten:  { hp: 88, speed: 1.7, color: 0xff5a1e, shell: 0x2e1206, coins: 34, score: 650, name: 'MOLTEN',  model: 'warden', loc: 'lava',
                shots: 4, spread: 0.22, dmg: 10, bullet: 19, cd: [2.2, 3.0], explode: true }
   };
 
@@ -3534,8 +3576,8 @@ function initGame() {
 
     boss = {
       mesh: group,
-      hp: 50 + (lvl - 1) * 40,
-      maxHp: 50 + (lvl - 1) * 40,
+      hp: 90 + (lvl - 1) * 70,
+      maxHp: 90 + (lvl - 1) * 70,
       speed: 2.0 + (lvl - 1) * 0.15,
       fireCooldown: 2,
       summonCooldown: 5,
@@ -4538,7 +4580,7 @@ function initGame() {
     pauseBtnEl.classList.remove('show');
     game.state = 'chest';
     game.lastTime = 0;
-    AudioEngine.pickup();
+    AudioEngine.chestOpen();
   }
 
   function applyChestPrize(pr) {
@@ -4555,7 +4597,7 @@ function initGame() {
     game.state = 'playing';
     game.lastTime = 0;
     showToast('🎁 ' + pr.name);
-    AudioEngine.pickup();
+    AudioEngine.chestPick();
   }
 
   function comboPraise() {
@@ -4895,6 +4937,7 @@ function initGame() {
       new THREE.MeshStandardMaterial({ color: 0x1b2230, metalness: 0.9, roughness: 0.3,
         emissive: 0x00ffcc, emissiveIntensity: 0.7 })
     );
+    if (game.paint) body.material.color.setHex(game.paint);
     g.add(body);
     var ring = new THREE.Mesh(
       new THREE.TorusGeometry(0.58, 0.05, 6, 20),
@@ -5761,6 +5804,15 @@ function initGame() {
             scene.remove(house.group);
             disposeObject(house.group);
             game.score += 200;
+            house.hp = -1;
+            if (Math.random() < 0.6) {
+              spawnPickupAt(new THREE.Vector3(house.x, 0, house.z), 'chest');
+              showToast('🎁 В ДОМЕ БЫЛ СУНДУК!');
+            } else {
+              for (var hc = 0; hc < 4; hc++) {
+                spawnPickupAt(new THREE.Vector3(house.x + rand(-1.6, 1.6), 0, house.z + rand(-1.6, 1.6)), 'coin');
+              }
+            }
           }
           break;
         }
@@ -6003,10 +6055,10 @@ function initGame() {
     }
 
     // Спавн врагов
-    var aliveCap = 6 + game.wave * 2;
+    var aliveCap = 7 + game.wave * 2;
     game.spawnCooldown -= dt;
     if (game.spawnCooldown <= 0 && enemies.length < aliveCap) {
-      game.spawnCooldown = Math.max(0.8, rand(2, 4) - game.distance * 0.0005);
+      game.spawnCooldown = Math.max(0.7, rand(1.7, 3.3) - game.distance * 0.0007);
       spawnEnemy();
     }
 

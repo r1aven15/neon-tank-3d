@@ -3,13 +3,19 @@
 Браузерная 3D-игра на Three.js: танковый выживач с волнами врагов, боссами, магазином и апгрейдами.
 
 **Играть:** https://r1aven15.github.io/neon-tank-3d/
-**Android APK:** [v1.9](https://github.com/r1aven15/neon-tank-3d/releases/download/v1.9/neon-tank-3d.apk) · [всегда свежий с сайта](https://r1aven15.github.io/neon-tank-3d/neon-tank-3d.apk) · [все релизы](https://github.com/r1aven15/neon-tank-3d/releases)
+**Android APK:** [v2.0](https://github.com/r1aven15/neon-tank-3d/releases/download/v2.0/neon-tank-3d.apk) · [всегда свежий с сайта](https://r1aven15.github.io/neon-tank-3d/neon-tank-3d.apk) · [все релизы](https://github.com/r1aven15/neon-tank-3d/releases)
 
 | Игра | APK |
 |---|---|
 | ![QR игра](qr-game.png) | ![QR APK](qr-apk.png) |
 
 > 🧠 Продолжаешь работу новым чатом? Смотри [HANDOFF.md](HANDOFF.md) — там весь контекст проекта, архитектура и команды.
+
+## v2.0 — домики с сундуками и честный баланс
+- 🏠 **6 домиков** на каждой карте; разбей дом — внутри 60% шанс сундука (рулетка из 3 призов), иначе 4 монеты
+- ⚖️ **Баланс**: враги живучее (hp растёт от дистанции и волны), элитных больше (14%), босс 90+70/уровень, мини-боссы +50%
+- 🔊 **Звук рулетки**: тикающий «открыватель» и аккорд при выборе приза
+- 🤖 **Дрон красится** в цвет корпуса
 
 ## v1.9 — рулетка сундука и прокачка дрона
 - 🎁 **Рулетка сундука**: при подборе игра ставится на паузу и показывает 3 случайных приза — ребёнок выбирает один (монеты / мины / бомбы / HP / щит / rapid)
@@ -109,7 +115,7 @@
 - ПК: WASD/стрелки, мышь — прицел, ЛКМ — огонь, Пробел — бомба
 
 ## APK
-- Android 6+, ~268 КБ, работает офлайн (Three.js зашит в ассеты)
+- Android 6+, ~270 КБ, работает офлайн (Three.js зашит в ассеты)
 - WebView-обёртка: `android/src/dev/r1aven15/neontank/MainActivity.java`
 - Сборка без Gradle: `cd android && ANDROID_HOME=/opt/android-sdk ./build_apk.sh`
 - Keystore: `android/neontank.keystore` (пароль `neontank`) — обновления ставятся поверх
