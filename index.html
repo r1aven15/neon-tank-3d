@@ -495,6 +495,21 @@
     touch-action: manipulation;
   }
   #musicToggle.off { color: #666; border-color: #444; }
+  #radioToggle {
+    position: fixed;
+    top: max(16px, env(safe-area-inset-top));
+    right: 16px;
+    transform: translateY(40px);
+    background: rgba(10,15,25,0.8);
+    border: 1px solid #fa0;
+    color: #fa0;
+    padding: 8px 14px;
+    border-radius: 30px;
+    font-weight: 700; font-size: 12px;
+    cursor: pointer; z-index: 210;
+    touch-action: manipulation;
+  }
+  #radioToggle.on { background: rgba(255,170,0,0.22); color: #fff; }
 
   #pauseBtn {
     position: fixed;
@@ -762,6 +777,7 @@
 </div>
 
 <button id="musicToggle">♪ MUSIC ON</button>
+<button id="radioToggle">📻 РАДИО</button>
 <button id="pauseBtn" aria-label="pause"><i></i><i></i></button>
 
 <div id="joystick" style="display:none">
@@ -885,12 +901,15 @@
 
 <script>
 // ========== ЗВУК ==========
+var MP3_MUSIC = true;   // музыка локаций — mp3-файлы, синтезаторный фон выключен
+
 var AudioEngine = (function() {
   var ctx = null;
   var master, comp, musicBus, musicFilter, bassBus, sfxBus;
   var reverb, revSend, delayNode, delayFb, delaySend;
   var playing = false, timer = null, nextTime = 0, step = 0, bar = 0;
   var BPM = 112, intensity = 1, bossMode = false, tension = false;
+  var musicVol = 0.9;
   var stepDur = 60 / BPM / 4;
   var TICK = 25, LOOKAHEAD = 0.15;
   var noiseBuf = null;
@@ -949,7 +968,7 @@ var AudioEngine = (function() {
 
       musicFilter = ctx.createBiquadFilter();
       musicFilter.type = 'lowpass'; musicFilter.frequency.value = 14000; musicFilter.Q.value = 0.6;
-      musicBus = ctx.createGain(); musicBus.gain.value = 0.9;
+      musicBus = ctx.createGain(); musicBus.gain.value = musicVol;
       musicBus.connect(musicFilter); musicFilter.connect(master);
 
       bassBus = ctx.createGain(); bassBus.gain.value = 1.0;
@@ -1245,6 +1264,7 @@ var AudioEngine = (function() {
 
   function start() {
     if (!live()) return;
+    if (MP3_MUSIC) { setMusicVolume(0); return; }   // фоновая синт-музыка отключена
     if (playing) return;
     playing = true;
     nextTime = ctx.currentTime + 0.12;
@@ -1257,7 +1277,11 @@ var AudioEngine = (function() {
     if (timer) { clearInterval(timer); timer = null; }
   }
 
-  function toggle() { playing ? stop() : start(); return playing; }
+  function toggle() {
+    if (MP3_MUSIC) return true;
+    playing ? stop() : start();
+    return playing;
+  }
 
   // ---------- SFX ----------
   function fire() {
@@ -1602,7 +1626,7 @@ var AudioEngine = (function() {
   }
 
   return {
-    setMusicVolume: function (v) { if (musicBus) musicBus.gain.value = v; },
+    setMusicVolume: function (v) { musicVol = v; if (musicBus) musicBus.gain.value = v; },
     start: start, stop: stop, toggle: toggle,
     isOn: function() { return playing; },
     fire: fire, explosion: explosion, wood: wood, pickup: pickup,
@@ -2940,6 +2964,55 @@ function initGame() {
       lava: 'music/lava.mp3', space: 'music/space.mp3'
     };
     var cache = {}, cur = null, curLoc = null, enabled = true, volume = 0.45, working = false;
+    var STATIONS = [
+      { n: 'SMOOTH CHILL', u: 'https://media-ssl.musicradio.com/ChillMP3' },
+      { n: 'CHILLHOUSE', u: 'https://stream.chillhouse-live.com/live' },
+      { n: 'NIGHT DRIVE', u: 'https://a5.asurahosting.com:7920/radio.mp3' }
+    ];
+    var radio = null, radioOn = false, radioIdx = 0, radioFails = 0, wantRadio = -1;
+
+    function radioPlay(idx) {
+      radioIdx = idx;
+      radioOn = true;
+      wantRadio = idx;
+      if (cur) fade(cur, 0, 400);
+      if (!radio) {
+        radio = new Audio();
+        radio.preload = 'none';
+        radio.volume = 0;
+        radio.addEventListener('error', radioRetry);
+        radio.addEventListener('playing', function () { radioFails = 0; });
+      }
+      try { radio.pause(); } catch (e) {}
+      radio.src = STATIONS[idx].u;
+      radio.volume = 0;
+      var p = radio.play();
+      if (p && p.catch) p.catch(function () {});
+      fade(radio, enabled ? volume : 0, 700);
+      if (typeof updateRadioBtn === 'function') updateRadioBtn(idx);
+      try { localStorage.setItem('nt3d_radio', String(idx + 1)); } catch (e) {}
+    }
+
+    function radioStop() {
+      radioOn = false;
+      wantRadio = -1;
+      if (radio) {
+        fade(radio, 0, 300);
+        setTimeout(function () { try { radio.pause(); } catch (e) {} }, 320);
+      }
+      if (cur && enabled) { var p = cur.play(); if (p && p.catch) p.catch(function () {}); fade(cur, volume, 500); }
+      if (typeof updateRadioBtn === 'function') updateRadioBtn(-1);
+      try { localStorage.setItem('nt3d_radio', '0'); } catch (e) {}
+    }
+
+    function radioRetry() {
+      if (!radioOn) return;
+      radioFails++;
+      if (radioFails >= STATIONS.length) { radioFails = 0; showToast('📻 Радио недоступно'); radioStop(); return; }
+      var next = (radioIdx + 1) % STATIONS.length;
+      showToast('📻 ' + STATIONS[next].n);
+      setTimeout(function () { if (radioOn) radioPlay(next); }, 900);
+    }
 
     function get(loc) {
       if (cache[loc] !== undefined) return cache[loc];
@@ -2956,7 +3029,6 @@ function initGame() {
       });
       a.addEventListener('error', function () {
         cache[loc] = null;
-        if (typeof AudioEngine !== 'undefined' && AudioEngine.setMusicVolume) AudioEngine.setMusicVolume(0.9);
       });
       a.src = files[loc];
       cache[loc] = a;
@@ -2990,11 +3062,9 @@ function initGame() {
             }, 260);
           })(old);
         }
-        if (!a) {
-          if (typeof AudioEngine !== 'undefined' && AudioEngine.setMusicVolume) AudioEngine.setMusicVolume(0.9);
-          return;
-        }
+        if (!a) return;
         if (typeof AudioEngine !== 'undefined' && AudioEngine.setMusicVolume) AudioEngine.setMusicVolume(0);
+        if (radioOn) { a.volume = 0; return; }
         try { a.currentTime = 0; } catch (e) {}
         a.volume = 0;
         var p = a.play();
@@ -3003,6 +3073,7 @@ function initGame() {
       },
       setEnabled: function (on) {
         enabled = !!on;
+        if (radio) fade(radio, enabled && radioOn ? volume : 0, 400);
         if (cur) {
           if (enabled) { var p = cur.play(); if (p && p.catch) p.catch(function () {}); }
           fade(cur, enabled ? volume : 0, 500);
@@ -3011,7 +3082,20 @@ function initGame() {
           AudioEngine.setMusicVolume(working ? 0 : 0.9);
         }
       },
-      isWorking: function () { return working; }
+      isEnabled: function () { return enabled; },
+      isRadio: function () { return radioOn; },
+      stationName: function () { return radioOn ? STATIONS[radioIdx].n : ''; },
+      cycleRadio: function () {
+        if (!radioOn) { radioFails = 0; radioPlay(0); return 0; }
+        if (radioIdx >= STATIONS.length - 1) { radioStop(); return -1; }
+        radioFails = 0;
+        radioPlay(radioIdx + 1);
+        return radioIdx;
+      },
+      resumeRadio: function () { if (wantRadio >= 0) radioPlay(wantRadio); },
+      setRadio: function (on) { if (on) { radioFails = 0; radioPlay(radioIdx); } else { radioStop(); } },
+      isWorking: function () { return working; },
+      debugRadio: function () { return radio; }
     };
   })();
 
@@ -6519,6 +6603,7 @@ function initGame() {
     for (var i = 0; i < 3; i++) spawnEnemy();
 
     try { AudioEngine.start(); } catch(err) {}
+    MusicPlayer.resumeRadio();
     updateMusicBtn(true);
   }
 
@@ -6758,10 +6843,40 @@ function initGame() {
     musicBtn.textContent = on ? '♪ MUSIC ON' : '♪ MUSIC OFF';
     musicBtn.classList.toggle('off', !on);
   }
+  var radioBtn = document.getElementById('radioToggle');
+  function updateRadioBtn(idx) {
+    if (typeof idx === 'number') {
+      radioBtn.textContent = idx >= 0 ? '📻 ' + MusicPlayer.stationName() : '📻 РАДИО';
+      radioBtn.classList.toggle('on', idx >= 0);
+      return;
+    }
+    radioBtn.textContent = MusicPlayer.isRadio() ? '📻 ' + MusicPlayer.stationName() : '📻 РАДИО';
+    radioBtn.classList.toggle('on', MusicPlayer.isRadio());
+  }
+  try {
+    var savedRadio = parseInt(localStorage.getItem('nt3d_radio') || '0', 10);
+    if (savedRadio >= 1 && savedRadio <= 3) {
+      MusicPlayer.setRadio(true);
+      updateRadioBtn(savedRadio - 1);
+    }
+  } catch (e) {}
+
+  bindClick(radioBtn, function() {
+    var idx = MusicPlayer.cycleRadio();
+    updateRadioBtn(idx);
+    showToast(idx >= 0 ? '📻 ' + MusicPlayer.stationName() : '🎵 Музыка локации');
+  });
+
   bindClick(musicBtn, function() {
-    var on = AudioEngine.toggle();
+    var on;
+    if (MP3_MUSIC && typeof MusicPlayer !== 'undefined') {
+      on = !MusicPlayer.isEnabled();
+      MusicPlayer.setEnabled(on);
+    } else {
+      on = AudioEngine.toggle();
+      if (typeof MusicPlayer !== 'undefined') MusicPlayer.setEnabled(on);
+    }
     updateMusicBtn(on);
-    if (typeof MusicPlayer !== 'undefined') MusicPlayer.setEnabled(on);
   });
 
   // Инициализация локации

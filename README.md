@@ -3,7 +3,7 @@
 Браузерная 3D-игра на Three.js: танковый выживач с волнами врагов, боссами, магазином и апгрейдами.
 
 **Играть:** https://r1aven15.github.io/neon-tank-3d/
-**Android APK:** [v2.9](https://github.com/r1aven15/neon-tank-3d/releases/download/v2.9/neon-tank-3d.apk) · [всегда свежий с сайта](https://r1aven15.github.io/neon-tank-3d/neon-tank-3d.apk) · [все релизы](https://github.com/r1aven15/neon-tank-3d/releases)
+**Android APK:** [v3.0](https://github.com/r1aven15/neon-tank-3d/releases/download/v3.0/neon-tank-3d.apk) · [всегда свежий с сайта](https://r1aven15.github.io/neon-tank-3d/neon-tank-3d.apk) · [все релизы](https://github.com/r1aven15/neon-tank-3d/releases)
 
 | Игра | APK |
 |---|---|
@@ -12,6 +12,12 @@
 > 💰 Как запустить и монетизировать: [MONETIZATION.md](MONETIZATION.md)
 
 > 🧠 Продолжаешь работу новым чатом? Смотри [HANDOFF.md](HANDOFF.md) — там весь контекст проекта, архитектура и команды.
+
+## v3.0 — своя музыка по локациям + онлайн-радио
+- 🎧 Треки игрока встали в игру: «Космос» → ORBITAL STATION, спокойный без барабанов → SNOW, ритмичный → GREEN VALLEY
+- 🎼 Ещё два трека в том же духе сгенерированы для DESERT и LAVA
+- 🔇 Убрана фоновая синт-музыка, которая играла поверх mp3 (было наложение двух треков)
+- 📻 Кнопка РАДИО: 3 онлайн-станции (Smooth Chill, Chillhouse, Night Drive) с автопереключением при обрыве
 
 ## v2.9 — кооп на двоих + спокойный эмбиент
 - 🤝 **Кооп**: «СОЗДАТЬ КОМНАТУ» → 4-символьный код → друг вводит код. Общая арена, общие враги и босс, у каждого свой танк, HP и монеты (WebRTC через PeerJS, хост считает мир)
