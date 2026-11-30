@@ -3,11 +3,23 @@
 > Этот файл — «сохранёнка» проекта. Открой новый чат, прикрепи/процитируй его (или дай агенту путь/ссылку),
 > и работа продолжится с того же места без потери контекста.
 
-**Актуально на:** 2026-11-30 · **Версия:** v5.4 · **versionCode:** 29
+**Актуально на:** 2026-11-30 · **Версия:** v5.5 · **versionCode:** 30
 
 ---
 
 ## 0. v4.0 — что добавлено (свежее)
+
+### v5.5 — офлайн-кооп (локальный Wi-Fi, без сервера)
+**`OFF`** = {pc, dc, stage, cands}. Поток: хост `offHostStart()` → offer-код; гость `offGuestAnswer(code)`
+→ answer-код; хост `offHostTakeAnswer(code)` → соединение.
+**Кодек:** `offPack()` берёт ufrag/pwd/fingerprint/setup из SDP + до 6 кандидатов (обрезка до 8 токенов),
+JSON → base64 без паддинга ≈ 375 символов. `offUnpack()` + `offBuildSdp()` собирают SDP обратно
+(datachannel-only шаблон, `a=setup` сохраняется как есть).
+**ICE:** `iceServers: []` — только host-кандидаты, интернет не нужен. `offGather()` ждёт
+`iceGatheringState === 'complete'` максимум 6 с.
+**Транспорт:** `offWireDc()` подменяет `NET.conn` адаптером с геттером `open` и `send()` (JSON),
+`onmessage` → `netOnData(JSON.parse(...))`. Хост после `onopen` шлёт `{t:'hello'}` и `startGame()`.
+**Ограничение:** нужен один Wi-Fi без изоляции клиентов (AP isolation должен быть выключен).
 
 ### v5.4 — диагностика коопа
 **`netCheckServer()`** — WebSocket-проба `wss://<сервер>/peerjs?key=...` с таймаутом 7 с; пишет результат в `#coopDiag`.
