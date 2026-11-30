@@ -2889,7 +2889,7 @@ function initGame() {
         dir.applyAxisAngle(new THREE.Vector3(0,1,0), a * 0.15);
         attachTracer(b, tracerGeo, tracerMat, dir);
         scene.add(enableGlow(b));
-        var nb2 = { mesh: b, dir: dir, speed: 55, life: 1.5, damage: 1 };
+        var nb2 = { mesh: b, dir: dir, speed: 55, life: 1.5, damage: 1, falloff: 7 };
         bullets.push(nb2);
         applyMods(nb2);
       }
@@ -2908,7 +2908,7 @@ function initGame() {
         attachTracer(r, rocketTracerGeo, rocketTracerMat, dir);
         attachGlow(r, rocketGlowMat, 2.0);
         scene.add(enableGlow(r));
-        rockets.push({ mesh: r, dir: dir, speed: 40, life: 3, damage: 2, target: null });
+        rockets.push({ mesh: r, dir: dir, speed: 40, life: 3, damage: 4, target: null });
         spawnFlash(worldPos);
       });
       AudioEngine.rocket();
@@ -2926,7 +2926,7 @@ function initGame() {
         attachTracer(r, rocketTracerGeo, rocketTracerMat, dir);
         attachGlow(r, rocketGlowMat, 2.0);
         scene.add(enableGlow(r));
-        rockets.push({ mesh: r, dir: dir, speed: 44, life: 3, damage: 1, target: null });
+        rockets.push({ mesh: r, dir: dir, speed: 44, life: 3, damage: 2, target: null });
         spawnFlash(worldPos);
       });
       AudioEngine.rocket();
@@ -3001,7 +3001,7 @@ function initGame() {
     }
 
     // cannon / double — обычные пули
-    var damage = (wType === 'double') ? 1 : 1;
+    var damage = (wType === 'double') ? 2 : 3;
     muzzles.forEach(function(mz) {
       var b = new THREE.Mesh(bulletGeo, bulletMat);
       var worldPos = new THREE.Vector3();
@@ -3124,7 +3124,7 @@ function initGame() {
     group.scale.setScalar(base.scale * (elite ? 1.15 : 1));
     scene.add(group);
 
-    var hp = Math.max(2, Math.round(base.hp * (1 + game.distance / 80 + game.wave * 0.12)));
+    var hp = Math.max(3, Math.round(base.hp * 4 * (1 + game.distance / 100 + game.wave * 0.15)));
     if (elite) hp = Math.round(hp * 3);
     enemies.push({
       mesh: group, type: type, elite: elite,
@@ -3576,8 +3576,8 @@ function initGame() {
 
     boss = {
       mesh: group,
-      hp: 90 + (lvl - 1) * 70,
-      maxHp: 90 + (lvl - 1) * 70,
+      hp: 150 + (lvl - 1) * 120,
+      maxHp: 150 + (lvl - 1) * 120,
       speed: 2.0 + (lvl - 1) * 0.15,
       fireCooldown: 2,
       summonCooldown: 5,
@@ -3627,7 +3627,9 @@ function initGame() {
       x = Math.cos(angle) * dist;
       z = Math.sin(angle) * dist;
     }
-    var types = ['heal', 'coin', 'bomb', 'shield', 'rapid', 'mine'];
+    var types = game.mode === 'race'
+      ? ['coin', 'coin', 'coin', 'coin', 'heal', 'shield', 'rapid']
+      : ['heal', 'coin', 'bomb', 'shield', 'rapid', 'mine'];
     var type = types[randInt(0, types.length - 1)];
     var colors = { heal: 0x00ff44, coin: 0xffcc00, bomb: 0xff6600, shield: 0x00aaff, rapid: 0xff00ff, mine: 0xff3344, chest: 0xffd24a };
     var color = colors[type];
@@ -3816,7 +3818,7 @@ function initGame() {
     mineStock: 0,
     freezeTimer: 0,
     mode: 'survival',        // survival | race
-    raceTime: 0, raceCoins: 0, raceDone: false,
+    raceTime: 0, raceCoins: 0, raceDone: false, raceStage: 1,
     reviveUsed: false,
     bestStars: 0,
     petOwned: false,
@@ -3988,6 +3990,8 @@ function initGame() {
   var starsBestEl = document.getElementById('starsBest');
   var reviveBtn = document.getElementById('reviveBtn');
   var raceBarEl = document.getElementById('raceBar');
+  var RACE_STAGES = [15, 30, 50];
+  var RACE_BONUS = [80, 150, 300];
   var modeSurvBtn = document.getElementById('modeSurv');
   var modeRaceBtn = document.getElementById('modeRace');
   var chestEl = document.getElementById('chestScreen');
@@ -4015,22 +4019,22 @@ function initGame() {
   var recordTagEl = document.getElementById('recordTag');
 
   var UPGRADES_DATA = [
-    { key: 'damage', icon: '💥', name: 'DAMAGE', desc: 'Урон пуль +1', levels: 5, baseCost: 30, costMul: 1.8 },
-    { key: 'speed', icon: '⚡', name: 'ENGINE', desc: 'Скорость +20%', levels: 5, baseCost: 25, costMul: 1.7 },
-    { key: 'hp', icon: '❤️', name: 'ARMOR UP', desc: 'Макс. HP +25', levels: 5, baseCost: 40, costMul: 1.9 },
-    { key: 'fireRate', icon: '🔥', name: 'FIRE RATE', desc: 'Скорострельность', levels: 4, baseCost: 35, costMul: 2.0 },
-    { key: 'bomb', icon: '💣', name: 'BOMB START', desc: '+1 бомба', levels: 3, baseCost: 50, costMul: 2.2 },
-    { key: 'magnet', icon: '🧲', name: 'MAGNET', desc: 'Притягивать монеты', levels: 3, baseCost: 60, costMul: 2.3 }
+    { key: 'damage', icon: '💥', name: 'DAMAGE', desc: 'Урон пуль +1', levels: 5, baseCost: 100, costMul: 2.0 },
+    { key: 'speed', icon: '⚡', name: 'ENGINE', desc: 'Скорость +20%', levels: 5, baseCost: 80, costMul: 1.85 },
+    { key: 'hp', icon: '❤️', name: 'ARMOR UP', desc: 'Макс. HP +25', levels: 5, baseCost: 120, costMul: 2.05 },
+    { key: 'fireRate', icon: '🔥', name: 'FIRE RATE', desc: 'Скорострельность', levels: 4, baseCost: 110, costMul: 2.2 },
+    { key: 'bomb', icon: '💣', name: 'BOMB START', desc: '+1 бомба', levels: 3, baseCost: 150, costMul: 2.35 },
+    { key: 'magnet', icon: '🧲', name: 'MAGNET', desc: 'Притягивать монеты', levels: 3, baseCost: 180, costMul: 2.45 }
   ];
 
   var WEAPONS_DATA = [
     { key: 'cannon', icon: '🔫', name: 'CANNON', desc: 'Базовая пушка, 1 пуля', cost: 0, base: true },
-    { key: 'double', icon: '🔫🔫', name: 'DUAL CANNON', desc: 'Двойной выстрел', cost: 100 },
-    { key: 'rocket', icon: '🚀', name: 'ROCKETS', desc: 'Самонаводящиеся ракеты', cost: 250 },
-    { key: 'shotgun', icon: '💥', name: 'SHOTGUN', desc: 'Веер из 3 пуль', cost: 150 },
-    { key: 'laser', icon: '⚡', name: 'LASER', desc: 'Луч пробивает 3 цели', cost: 900 },
-    { key: 'storm', icon: '☄️', name: 'STORM', desc: 'Веер из 3 ракет', cost: 1500 },
-    { key: 'rail', icon: '⌁', name: 'RAILGUN', desc: 'Луч насквозь, 4 урона всем в линии', cost: 2500, secret: 5 }
+    { key: 'double', icon: '🔫🔫', name: 'DUAL CANNON', desc: 'Двойной выстрел', cost: 250 },
+    { key: 'rocket', icon: '🚀', name: 'ROCKETS', desc: 'Самонаводящиеся ракеты', cost: 600 },
+    { key: 'shotgun', icon: '💥', name: 'SHOTGUN', desc: 'Веер из 3 пуль, силён в упор', cost: 400 },
+    { key: 'laser', icon: '⚡', name: 'LASER', desc: 'Луч пробивает 3 цели', cost: 1800 },
+    { key: 'storm', icon: '☄️', name: 'STORM', desc: 'Веер из 3 ракет', cost: 3000 },
+    { key: 'rail', icon: '⌁', name: 'RAILGUN', desc: 'Луч насквозь, 4 урона всем в линии', cost: 5000, secret: 5 }
   ];
 
   var SKINS_DATA = [
@@ -4162,8 +4166,8 @@ function initGame() {
 
   var ARMOR_DATA = [
     { key: 'light', icon: '🛡️', name: 'LIGHT ARMOR', desc: 'Стандарт (100 HP)', cost: 0, base: true },
-    { key: 'medium', icon: '🛡️+', name: 'MEDIUM ARMOR', desc: '+50 HP', cost: 120 },
-    { key: 'heavy', icon: '🛡️++', name: 'HEAVY ARMOR', desc: '+150 HP, но -15% скорость', cost: 300 }
+    { key: 'medium', icon: '🛡️+', name: 'MEDIUM ARMOR', desc: '+50 HP', cost: 300 },
+    { key: 'heavy', icon: '🛡️++', name: 'HEAVY ARMOR', desc: '+150 HP, но -15% скорость', cost: 800 }
   ];
 
   function upgradeCost(u) {
@@ -4807,7 +4811,7 @@ function initGame() {
 
   // ===== МИНЫ =====
   var mines = [];
-  var MINE_PACK_COST = 70;
+  var MINE_PACK_COST = 150;
   var mineGeo = new THREE.CylinderGeometry(0.62, 0.76, 0.22, 12);
   var mineBodyMat = new THREE.MeshStandardMaterial({ color: 0x2b3038, metalness: 0.95, roughness: 0.35 });
   var mineLedMat = new THREE.MeshBasicMaterial({ color: 0xff2222, fog: false });
@@ -4923,7 +4927,7 @@ function initGame() {
 
   // ===== ДРОНЫ-ПОМОЩНИКИ (3 уровня) =====
   var pets = [];
-  var DRONE_COSTS = [600, 500, 900];
+  var DRONE_COSTS = [800, 700, 1200];
   var petBulletMat = new THREE.MeshBasicMaterial({ color: 0xcc66ff, fog: false });
   var petGlowMat = new THREE.SpriteMaterial({
     map: glowTex, color: 0xcc66ff, blending: THREE.AdditiveBlending,
@@ -5068,12 +5072,12 @@ function initGame() {
     else if (game.armor === 'heavy') game.maxHp += 150;
     game.hp = game.maxHp;
     game.bombs = 1 + game.upgrades.bomb;
-    game.raceTime = 0; game.raceCoins = 0; game.raceDone = false;
+    game.raceTime = 0; game.raceCoins = 0; game.raceDone = false; game.raceStage = 1;
     game.reviveUsed = false;
     game.chapter = 1;
     if (raceBarEl) {
       raceBarEl.style.display = (game.mode === 'race') ? 'block' : 'none';
-      raceBarEl.textContent = '🏁 0.0 · 0/20';
+      raceBarEl.textContent = '🏁 ЭТАП 1/3 · 0/15';
     }
     removePets();
     buildPets();
@@ -5296,6 +5300,20 @@ function initGame() {
     game.combo = 0;
     try { AudioEngine.setIntensity(1); } catch(err) {}
     if (boss) { scene.remove(boss.mesh); disposeObject(boss.mesh); boss = null; }
+  }
+
+  function raceFinish() {
+    game.raceDone = true;
+    var timeBonus = Math.max(0, Math.round(900 - game.raceTime * 4));
+    var total = 200 + timeBonus;
+    game.totalCoins += total;
+    game.score += 3000;
+    saveProgress();
+    AudioEngine.chestPick();
+    showToast('🏆 ГОНКА ПРОЙДЕНА за ' + game.raceTime.toFixed(1) + 'с! +' + total + ' 🪙');
+    setTimeout(function() {
+      if (game.state === 'playing') playerDied();
+    }, 1500);
   }
 
   function revivePlayer() {
@@ -5691,6 +5709,7 @@ function initGame() {
       var b = bullets[bi];
       var prevX = b.mesh.position.x, prevZ = b.mesh.position.z;
       b.mesh.position.addScaledVector(b.dir, b.speed * dt);
+      if (b.falloff) b.travel = (b.travel || 0) + b.speed * dt;
       b.life -= dt;
       var hit = false;
 
@@ -5700,7 +5719,9 @@ function initGame() {
         var dy = b.mesh.position.y - en.mesh.position.y - 1;
         if (segDist(en.mesh.position.x, en.mesh.position.z, prevX, prevZ, b.mesh.position.x, b.mesh.position.z) < 1.4 && Math.abs(dy) < 1.6) {
           if (b.hitSet && b.hitSet.indexOf(en) >= 0) continue;
-          en.hp -= (b.damage || 1) + game.upgrades.damage;
+          var pdmg = (b.damage || 1) + game.upgrades.damage;
+          if (b.falloff) pdmg = Math.max(1, Math.round(pdmg * Math.max(0.25, 1 - Math.max(0, (b.travel || 0) - 4) / 14)));
+          en.hp -= pdmg;
           spawnExplosion(b.mesh.position.clone(), 0xffaa00, 0.8);
           showHitMarker();
           if (b.hitSet) b.hitSet.push(en);
@@ -5948,15 +5969,25 @@ function initGame() {
 
     if (game.mode === 'race') {
       game.raceTime += dt;
-      if (raceBarEl) raceBarEl.textContent = '🏁 ' + game.raceTime.toFixed(1) + 'с · ' + Math.min(20, game.raceCoins) + '/20';
-      if (!game.raceDone && game.raceCoins >= 20) {
-        game.raceDone = true;
-        game.totalCoins += 150;
-        game.score += 1500;
-        AudioEngine.wave();
-        spawnExplosion(tank.position.clone().setY(2), 0x00ffcc, 6);
-        showToast('🏁 ФИНИШ! +150 🪙');
+      var raceNeed = RACE_STAGES[Math.min(2, game.raceStage - 1)];
+      if (raceBarEl) {
+        raceBarEl.textContent = '🏁 ЭТАП ' + Math.min(3, game.raceStage) + '/3 · ' +
+          Math.min(raceNeed, game.raceCoins) + '/' + raceNeed + ' · ' + game.raceTime.toFixed(1) + 'с';
+      }
+      if (!game.raceDone && game.raceCoins >= raceNeed) {
+        var raceBonus = RACE_BONUS[Math.min(2, game.raceStage - 1)];
+        game.raceCoins = 0;
+        game.totalCoins += raceBonus;
+        game.score += 600 * game.raceStage;
+        spawnExplosion(tank.position.clone().setY(2), 0x00ffcc, 5);
         saveProgress();
+        if (game.raceStage >= 3) {
+          raceFinish();
+        } else {
+          game.raceStage++;
+          AudioEngine.wave();
+          showToast('🏁 ЭТАП ' + (game.raceStage - 1) + ' ПРОЙДЕН! +' + raceBonus + ' 🪙');
+        }
       }
     }
 
@@ -6046,7 +6077,7 @@ function initGame() {
       AudioEngine.wave();
       showToast('🌊 WAVE ' + game.wave);
       // каждая чётная волна — мини-босс
-      if (game.wave % 2 === 0) spawnMiniBoss();
+      if (game.wave % 2 === 0 && game.mode !== 'race') spawnMiniBoss();
       // каждая 3-я волна — сундук с призом
       if (game.wave % 3 === 0) {
         spawnPickupAt(new THREE.Vector3(rand(-18, 18), 0, rand(-18, 18)), 'chest');
@@ -6055,15 +6086,17 @@ function initGame() {
     }
 
     // Спавн врагов
-    var aliveCap = 7 + game.wave * 2;
+    var aliveCap = game.mode === 'race' ? 3 + game.wave : 7 + game.wave * 2;
     game.spawnCooldown -= dt;
     if (game.spawnCooldown <= 0 && enemies.length < aliveCap) {
-      game.spawnCooldown = Math.max(0.7, rand(1.7, 3.3) - game.distance * 0.0007);
+      game.spawnCooldown = game.mode === 'race'
+        ? Math.max(1.6, rand(3.0, 4.5) - game.distance * 0.0005)
+        : Math.max(0.7, rand(1.7, 3.3) - game.distance * 0.0007);
       spawnEnemy();
     }
 
     // Босс повторяется каждые ~70 сек (и после смерти)
-    if (!boss && game.distance > game.nextBossAt) {
+    if (!boss && game.mode !== 'race' && game.distance > game.nextBossAt) {
       game.nextBossAt = game.distance + 70;
       spawnBoss();
     }
@@ -6147,8 +6180,8 @@ function initGame() {
     }
 
     game.pickupCooldown -= dt;
-    if (game.pickupCooldown <= 0 && pickups.length < 5) {
-      game.pickupCooldown = rand(4, 7);
+    if (game.pickupCooldown <= 0 && pickups.length < (game.mode === 'race' ? 8 : 5)) {
+      game.pickupCooldown = game.mode === 'race' ? rand(2.2, 4.0) : rand(4, 7);
       spawnPickup();
     }
 
