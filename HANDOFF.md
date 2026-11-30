@@ -21,8 +21,17 @@
 тест в headless chromium через window.__t, APK собирать android/build_apk.sh, потом Pages + Release.
 ```
 
-Если локальной папки нет (другой компьютер) — просто дай агенту ссылку:
+Если локальной папки нет (другой компьютер / чистая песочница) — дай агенту ссылку:
 `https://raw.githubusercontent.com/r1aven15/neon-tank-3d/main/HANDOFF.md`
+
+**Восстановление с нуля в чистой песочнице:**
+```bash
+git clone https://github.com/r1aven15/neon-tank-3d.git && cd neon-tank-3d
+cp index.html super3dtank.html        # index.html = полный исходник игры
+mkdir -p dist && cp neon-tank-3d.apk dist/
+# android/, three.min.js, HANDOFF.md, AGENTS.md уже в репозитории
+# НЕ ХВАТАЕТ только neontank.keystore (ключ подписи) — он не публикуется
+```
 
 ---
 
@@ -53,7 +62,8 @@
     src/, res/
   dist/neon-tank-3d.apk # собранный APK
 /workspace/.pages-repo/ # git-клон r1aven15/neon-tank-3d (main) = содержимое сайта
-  index.html, game.html, neon-tank-3d.apk, README.md, HANDOFF.md
+  index.html, game.html, neon-tank-3d.apk, README.md, HANDOFF.md, AGENTS.md
+  three.min.js, android/{src,res,AndroidManifest.xml,build_apk.sh}, .gitignore
 ```
 
 Деплой = скопировать `super3dtank.html` → `index.html` и `game.html`, APK → корень, закоммитить и запушить.
