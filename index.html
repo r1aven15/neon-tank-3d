@@ -671,19 +671,17 @@
     box-shadow: 0 0 22px rgba(0,220,255,0.6);
   }
 
-  /* гонка: таймер сверху */
+  /* гонка: этапы — в общем стеке HUD, без наложений */
   #raceBar {
-    position: fixed; top: max(112px, calc(env(safe-area-inset-top) + 112px));
-    left: 50%; transform: translateX(-50%);
-    padding: 6px 16px;
-    border-radius: 20px;
-    background: rgba(8,20,30,0.75);
-    border: 1px solid rgba(0,255,220,0.5);
+    padding: 4px 12px;
+    border-radius: 12px;
+    background: rgba(8,20,30,0.85);
+    border: 1px solid rgba(0,255,220,0.55);
     color: #7fffe8;
-    font-size: 13px; font-weight: 800; letter-spacing: 1px;
-    z-index: 20; display: none;
-    pointer-events: none;
+    font-size: 11px; font-weight: 800; letter-spacing: 0.6px;
+    display: none; pointer-events: none; white-space: nowrap;
   }
+  .panel.pink { border-color: #f0f; color: #f7f; text-shadow: 0 0 6px #f0f; box-shadow: 0 0 18px rgba(255,0,255,0.4); }
 </style>
 </head>
 <body>
@@ -699,6 +697,7 @@
     <div class="panel"><span class="label">SCORE</span><span class="value" id="scoreValue">0</span></div>
     <div class="panel red"><span class="label">💀 KILLS</span><span class="value" id="killValue">0</span></div>
     <div class="panel gold"><span class="label">🪙 COINS</span><span class="value" id="coinValue">0</span></div>
+    <div class="panel pink"><span class="label">💎</span><span class="value" id="diaValue">0</span></div>
   </div>
   <div id="hpBar" style="display:none"><div id="hpFill"></div><span id="hpText">HP 100 / 100</span></div>
   <div id="missionPanel" style="display:none">
@@ -706,6 +705,7 @@
     <div id="missionBar"><div id="missionFill"></div></div>
   </div>
   <div id="modsRow" style="display:none"></div>
+  <div id="raceBar">🏁 ЭТАП 1/3 · 0/15</div>
 </div>
 <div id="bossBar" style="display:none">
   <div id="bossFill"></div>
@@ -715,7 +715,6 @@
 <div id="hitMarker"><i></i><i></i><i></i><i></i></div>
 <div id="pickupToast"></div>
 <div id="crosshair"></div>
-<div id="raceBar">🏁 0.0 · 0/20</div>
 <div id="statusBar">
   <div class="tag" id="weaponTag">🔫 CANNON</div>
   <div class="tag" id="weapon2Tag">—</div>
@@ -1564,7 +1563,7 @@ function segDist(px, pz, ax, az, bx, bz) {
 var LOCATIONS = {
   green: {
     name: '🌿 GREEN VALLEY',
-    bg: 0x0a1020, fog: 0x0a1020, fogDensity: 0.013,
+    bg: 0x0a1020, fog: 0x0a1020, fogDensity: 0.0072,
     groundColor: 0x1a2a1a, groundGlow: 0.5,
     gridColor: 0x00ff88, gridColor2: 0x004422,
     treeLeafColor: 0x1a5a2a,
@@ -1575,7 +1574,7 @@ var LOCATIONS = {
   },
   desert: {
     name: '🏜️ DESERT',
-    bg: 0x3a2410, fog: 0x5a3a18, fogDensity: 0.015,
+    bg: 0x3a2410, fog: 0x5a3a18, fogDensity: 0.0082,
     groundColor: 0x8a6a3a, groundGlow: 0.42,
     gridColor: 0xffaa44, gridColor2: 0x664422,
     treeLeafColor: 0x4a6a2a,
@@ -1586,7 +1585,7 @@ var LOCATIONS = {
   },
   snow: {
     name: '❄️ SNOW',
-    bg: 0x081326, fog: 0x8fb2d4, fogDensity: 0.011,
+    bg: 0x081326, fog: 0x8fb2d4, fogDensity: 0.006,
     groundColor: 0xc2d8ec, groundGlow: 0.16,
     gridColor: 0x66ccff, gridColor2: 0x336699,
     treeLeafColor: 0x225a44,
@@ -1597,7 +1596,7 @@ var LOCATIONS = {
   },
   lava: {
     name: '🌋 LAVA CITY',
-    bg: 0x1a0505, fog: 0x441105, fogDensity: 0.018,
+    bg: 0x1a0505, fog: 0x441105, fogDensity: 0.0095,
     groundColor: 0x2a1210, groundGlow: 0.62,
     gridColor: 0xff5522, gridColor2: 0x551100,
     treeLeafColor: 0x553322,
@@ -1807,7 +1806,7 @@ function initGame() {
   fillLight.position.set(15, 10, 15); scene.add(fillLight);
 
   // Земля — пересоздаётся при смене локации
-  var groundSize = 80;
+  var groundSize = 170;
   var groundGeo, ground, groundMat, gridHelper, groundTex = null;
   var groundGeoOrig = new THREE.PlaneGeometry(groundSize, groundSize, 40, 40);
   var gpos = groundGeoOrig.attributes.position;
@@ -1836,7 +1835,7 @@ function initGame() {
     ground.rotation.x = -Math.PI/2;
     ground.receiveShadow = true;
     scene.add(ground);
-    gridHelper = new THREE.GridHelper(groundSize, 40, L.gridColor, L.gridColor2);
+    gridHelper = new THREE.GridHelper(groundSize, 85, L.gridColor, L.gridColor2);
     gridHelper.position.y = 0.02;
     gridHelper.material.opacity = 0.14;
     gridHelper.material.transparent = true;
@@ -1909,6 +1908,28 @@ function initGame() {
     trees.length = 0;
   }
 
+  // ===== ГОРЫ (укрытие от пуль) =====
+  var mountains = [];
+  function buildMountain(x, z, loc) {
+    var col = loc === 'snow' ? 0x9fb0c0 : (loc === 'lava' ? 0x4a2a1e : (loc === 'desert' ? 0x9a7a55 : 0x3a4250));
+    var r = rand(5, 8), h = rand(8, 14);
+    var g = new THREE.Group();
+    var mat = new THREE.MeshStandardMaterial({ color: col, roughness: 0.95, flatShading: true });
+    var cone = new THREE.Mesh(new THREE.ConeGeometry(r, h, 7, 1), mat);
+    cone.position.y = h / 2; cone.castShadow = true; cone.receiveShadow = true;
+    g.add(cone);
+    var cap = new THREE.Mesh(new THREE.ConeGeometry(r * 0.42, h * 0.34, 7, 1),
+      new THREE.MeshStandardMaterial({ color: 0xf2f6ff, roughness: 0.55 }));
+    cap.position.y = h * 0.85; g.add(cap);
+    g.position.set(x, 0, z);
+    scene.add(g);
+    mountains.push({ group: g, x: x, z: z, r: r * 0.8 });
+  }
+  function clearMountains() {
+    mountains.forEach(function(m) { scene.remove(m.group); disposeObject(m.group); });
+    mountains.length = 0;
+  }
+
   // ===== ДОМА =====
   var houses = [];
   function buildHouse(x, z) {
@@ -1971,7 +1992,7 @@ function initGame() {
     rimLight.color.setHex(L.ambient);
     rebuildGround(loc);
 
-    clearTrees(); clearHouses(); clearRocks(); clearHazards();
+    clearTrees(); clearHouses(); clearRocks(); clearHazards(); clearMountains();
     buildHouse(-15, -12);
     buildHouse(14, -14);
     buildHouse(18, 9);
@@ -1987,6 +2008,21 @@ function initGame() {
     }
     var rockCount = loc === 'lava' ? 20 : 15;
     for (var ri = 0; ri < rockCount; ri++) buildRock(rand(-35, 35), rand(-35, 35), loc);
+
+    // внешнее кольцо: горы-укрытия и редколесье
+    for (var mI = 0; mI < 11; mI++) {
+      var mAng = (mI / 11) * Math.PI * 2 + rand(-0.18, 0.18);
+      var mRad = rand(42, 74);
+      buildMountain(Math.cos(mAng) * mRad, Math.sin(mAng) * mRad, loc);
+    }
+    for (var oi = 0; oi < 26; oi++) {
+      var oAng = rand(0, Math.PI * 2), oRad = rand(24, 82);
+      buildTree(Math.cos(oAng) * oRad, Math.sin(oAng) * oRad, rand(0.8, 1.5), loc);
+    }
+    for (var rj = 0; rj < 20; rj++) {
+      var rAng = rand(0, Math.PI * 2), rRad = rand(22, 82);
+      buildRock(Math.cos(rAng) * rRad, Math.sin(rAng) * rRad, loc);
+    }
 
     spawnHazards(loc);
     document.getElementById('locPanel').textContent = L.name;
@@ -2642,11 +2678,13 @@ function initGame() {
     hullMat.color.setHex(0xffffff);
     hullMat.emissive.setHex(sk.hull).multiplyScalar(0.2);
     hullMat.metalness = sk.metal; hullMat.roughness = sk.rough;
+    hullMat.transparent = !!sk.opacity; hullMat.opacity = sk.opacity || 1;
     hullMat.needsUpdate = true;
     turretMat.map = tex;
     turretMat.color.setHex(0xffffff);
     turretMat.emissive.setHex(sk.turret).multiplyScalar(0.24);
     turretMat.metalness = sk.metal; turretMat.roughness = sk.rough * 0.8;
+    turretMat.transparent = !!sk.opacity; turretMat.opacity = sk.opacity || 1;
     turretMat.needsUpdate = true;
     turretSensorMat.color.setHex(sk.sensor);
     turretSensorMat.emissive.setHex(sk.sensor);
@@ -3024,7 +3062,8 @@ function initGame() {
   var ENEMY_TYPES = {
     grunt: { hp: 2, speed: 2.6, scale: 1.0, coins: 3, score: 100, color: 0x8b2a2a },
     scout: { hp: 1, speed: 4.6, scale: 0.7, coins: 2, score: 70, color: 0x1a8a6a },
-    brute: { hp: 7, speed: 1.6, scale: 1.5, coins: 6, score: 260, color: 0xa05a1a }
+    brute: { hp: 7, speed: 1.6, scale: 1.5, coins: 6, score: 260, color: 0xa05a1a },
+    thief: { hp: 3, speed: 6.4, scale: 0.9, coins: 0, score: 60, color: 0xffcc00 }
   };
 
   function pickEnemyType() {
@@ -3044,6 +3083,7 @@ function initGame() {
       z = Math.sin(angle) * dist;
     }
     if (!type) type = pickEnemyType();
+    if (type !== 'thief' && game.mode === 'race' && Math.random() < 0.4) type = 'thief';
     var base = ENEMY_TYPES[type] || ENEMY_TYPES.grunt;
     var elite = game.distance > 30 && Math.random() < 0.14;
     var color = elite ? 0xd8a020 : base.color;
@@ -3801,7 +3841,7 @@ function initGame() {
     state: 'start',
     currentLoc: 'green',
     distance: 0, score: 0, kills: 0,
-    coins: 0, totalCoins: 0,
+    coins: 0, totalCoins: 0, diamonds: 0,
     hp: 100, maxHp: 100,
     bombs: 1,
     rapidFire: 0, shieldTime: 0,
@@ -3855,6 +3895,7 @@ function initGame() {
     if (saved) {
       var p = JSON.parse(saved);
       game.totalCoins = p.totalCoins || 0;
+      if (typeof p.diamonds === 'number') game.diamonds = p.diamonds;
       if (p.upgrades) Object.assign(game.upgrades, p.upgrades);
       if (p.weapon) game.weapon = p.weapon;
       if (p.weapon2) game.weapon2 = p.weapon2;
@@ -3883,6 +3924,7 @@ function initGame() {
     try {
       localStorage.setItem('neonTankSave', JSON.stringify({
         totalCoins: game.totalCoins,
+        diamonds: game.diamonds,
         upgrades: game.upgrades,
         weapon: game.weapon,
         weapon2: game.weapon2,
@@ -3968,6 +4010,7 @@ function initGame() {
   var scoreEl = document.getElementById('scoreValue');
   var killEl = document.getElementById('killValue');
   var coinEl = document.getElementById('coinValue');
+  var diaEl = document.getElementById('diaValue');
   var hpFill = document.getElementById('hpFill');
   var hpBar = document.getElementById('hpBar');
   var hpText = document.getElementById('hpText');
@@ -4047,7 +4090,13 @@ function initGame() {
     { key: 'chrome',  name: 'CHROME',   desc: 'Зеркальная полировка',   cost: 3400, pattern: 'plain',   hull: 0x9aa4b0, turret: 0xd6e0ea, sensor: 0xffffff, track: 0x3a4048, wheel: 0x8a929c, barrel: 0x5a626c, metal: 1.0,  rough: 0.08 },
     { key: 'digital', name: 'DIGITAL',  desc: 'Цифровой камуфляж',      cost: 2000, pattern: 'digital', hull: 0x233a20, turret: 0x33502c, sensor: 0x9dff3c, track: 0x10180e, wheel: 0x2a3a24, barrel: 0x18200f, metal: 0.55, rough: 0.45 },
     { key: 'hextech', name: 'HEXTECH',  desc: 'Соты и неон',            cost: 2400, pattern: 'hex',     hull: 0x0d2b33, turret: 0x134c58, sensor: 0x00ffd5, track: 0x08161a, wheel: 0x18414c, barrel: 0x0a1e24, metal: 0.75, rough: 0.25 },
-    { key: 'racer',   name: 'RACER',    desc: 'Гоночные полосы',        cost: 2900, pattern: 'stripes', hull: 0xd0202a, turret: 0xf0f0f0, sensor: 0xffaa33, track: 0x141414, wheel: 0xb0b0b0, barrel: 0x2a2a2a, metal: 0.6,  rough: 0.3 }
+    { key: 'racer',   name: 'RACER',    desc: 'Гоночные полосы',        cost: 2900, pattern: 'stripes', hull: 0xd0202a, turret: 0xf0f0f0, sensor: 0xffaa33, track: 0x141414, wheel: 0xb0b0b0, barrel: 0x2a2a2a, metal: 0.6,  rough: 0.3 },
+    { key: 'carbon',  name: 'CARBON',   desc: 'Карбон и красный ствол', cost: 4200, pattern: 'circuit', hull: 0x1a1a1e, turret: 0x2a2a30, sensor: 0xff2222, track: 0x0a0a0c, wheel: 0x333338, barrel: 0xff2a2a, metal: 0.85, rough: 0.28 },
+    { key: 'candy',   name: 'CANDY',    desc: 'Розовый корпус, зелёная башня', cost: 6, currency: 'diamonds', pattern: 'stripes', hull: 0xff4fa3, turret: 0x39ff88, sensor: 0xffe066, track: 0x2a1020, wheel: 0x7a3050, barrel: 0x3a1020, metal: 0.5, rough: 0.4 },
+    { key: 'ghost',   name: 'GHOST',    desc: 'Полупрозрачный призрак',  cost: 10, currency: 'diamonds', pattern: 'noise',   hull: 0x9fd8ff, turret: 0xd6f0ff, sensor: 0x66ffff, track: 0x334455, wheel: 0x8899aa, barrel: 0x556677, metal: 0.3, rough: 0.25, opacity: 0.42 },
+    { key: 'frost',   name: 'FROST',    desc: 'Ледяной камуфляж',        cost: 4, currency: 'diamonds', pattern: 'camo',    hull: 0xbfe8ff, turret: 0xffffff, sensor: 0x00e5ff, track: 0x2a3a48, wheel: 0x9fb8cc, barrel: 0x6a8aa0, metal: 0.4, rough: 0.3 },
+    { key: 'neon',    name: 'NEON PULSE', desc: 'Неон и сталь',          cost: 14, currency: 'diamonds', pattern: 'digital', hull: 0x101a2a, turret: 0x1a2a44, sensor: 0x00ffea, track: 0x0a0f16, wheel: 0x24364e, barrel: 0x0e1622, metal: 0.8, rough: 0.2 },
+    { key: 'mythic',  name: 'MYTHIC',   desc: 'Только из сундука в доме', cost: 0, chest: true, pattern: 'hex', hull: 0x8a2be2, turret: 0xff00ff, sensor: 0x00ffaa, track: 0x1a0a24, wheel: 0x4a2a6a, barrel: 0x2a0a3a, metal: 0.9, rough: 0.2 }
   ];
 
   var MODS_DATA = [
@@ -4423,7 +4472,10 @@ function initGame() {
       SKINS_DATA.forEach(function(sk) {
         var owned = game.ownedSkins.indexOf(sk.key) >= 0;
         var equipped = game.skin === sk.key;
-        var canAfford = game.totalCoins >= sk.cost;
+        var isDia = sk.currency === 'diamonds';
+        var wallet = isDia ? game.diamonds : game.totalCoins;
+        var canAfford = !sk.chest && wallet >= sk.cost;
+        var priceTag = sk.chest ? '🎁 СУНДУК' : ((isDia ? '💎 ' : '🪙 ') + sk.cost);
         var div = document.createElement('div');
         div.className = 'upgrade' + (equipped ? ' owned' : '') + (!owned && !canAfford ? ' locked' : '');
         var c1 = new THREE.Color(sk.hull).getStyle();
@@ -4436,7 +4488,7 @@ function initGame() {
             '<div class="desc">' + sk.desc + '</div>' +
             '<div class="level">' + (owned ? (equipped ? 'ACTIVE' : 'НАЖМИ ЧТОБЫ НАДЕТЬ') : 'SKIN') + '</div>' +
           '</div>' +
-          '<div class="cost">' + (owned ? (equipped ? 'ACTIVE' : 'EQUIP') : '🪙 ' + sk.cost) + '</div>';
+          '<div class="cost">' + (owned ? (equipped ? 'ACTIVE' : 'EQUIP') : priceTag) + '</div>';
         if (owned) {
           if (!equipped) {
             div.addEventListener('click', function(e) {
@@ -4449,8 +4501,10 @@ function initGame() {
         } else if (canAfford) {
           div.addEventListener('click', function(e) {
             e.stopPropagation();
-            if (game.totalCoins >= sk.cost) {
-              game.totalCoins -= sk.cost;
+            var curWallet = sk.currency === 'diamonds' ? game.diamonds : game.totalCoins;
+            if (curWallet >= sk.cost) {
+              if (sk.currency === 'diamonds') game.diamonds -= sk.cost;
+              else game.totalCoins -= sk.cost;
               game.ownedSkins.push(sk.key);
               game.skin = sk.key;
               applySkin(sk.key);
@@ -4568,7 +4622,15 @@ function initGame() {
   function openChest() {
     var pool = CHEST_PRIZES.slice();
     var picks = [];
-    for (var ci = 0; ci < 3; ci++) picks.push(pool.splice(randInt(0, pool.length - 1), 1)[0]);
+    var lockedSkins = SKINS_DATA.filter(function(sk) {
+      return sk.key !== 'classic' && game.ownedSkins.indexOf(sk.key) < 0;
+    });
+    if (lockedSkins.length && Math.random() < 0.35) {
+      var lucky = lockedSkins[randInt(0, lockedSkins.length - 1)];
+      picks.push({ id: 'skin', icon: '🎨', name: 'СКИН: ' + lucky.name, desc: lucky.desc, color: '#7dffb0', skin: lucky.key });
+    }
+    while (picks.length < 3) picks.push(pool.splice(randInt(0, pool.length - 1), 1)[0]);
+    picks.sort(function() { return Math.random() - 0.5; });
     chestCardsEl.innerHTML = '';
     picks.forEach(function(pr) {
       var card = document.createElement('div');
@@ -4594,6 +4656,11 @@ function initGame() {
     else if (pr.id === 'heal') { game.hp = Math.min(game.maxHp, game.hp + 50); }
     else if (pr.id === 'shield') { game.shieldTime = 10; }
     else if (pr.id === 'rapid') { game.rapidFire = 12; }
+    else if (pr.id === 'skin' && pr.skin) {
+      if (game.ownedSkins.indexOf(pr.skin) < 0) game.ownedSkins.push(pr.skin);
+      game.skin = pr.skin;
+      applySkin(pr.skin);
+    }
     game.score += 300;
     saveProgress();
     chestEl.classList.add('hidden');
@@ -5630,11 +5697,23 @@ function initGame() {
     tank.position.x += game.velocity.x * dt;
     tank.position.z += game.velocity.z * dt;
 
-    var maxR = 38;
+    var maxR = 84;
     if (tank.position.x > maxR) tank.position.x = maxR;
     if (tank.position.x < -maxR) tank.position.x = -maxR;
     if (tank.position.z > maxR) tank.position.z = maxR;
     if (tank.position.z < -maxR) tank.position.z = -maxR;
+
+    // Горы: не проехать сквозь
+    for (var mpi = 0; mpi < mountains.length; mpi++) {
+      var mtp = mountains[mpi];
+      var pdx = tank.position.x - mtp.x, pdz = tank.position.z - mtp.z;
+      var pd = Math.sqrt(pdx*pdx + pdz*pdz);
+      var minD = mtp.r + 1.6;
+      if (pd < minD && pd > 0.001) {
+        tank.position.x = mtp.x + (pdx / pd) * minD;
+        tank.position.z = mtp.z + (pdz / pd) * minD;
+      }
+    }
 
     // Поворот
     var moveMag = Math.sqrt(game.velocity.x*game.velocity.x + game.velocity.z*game.velocity.z);
@@ -5805,6 +5884,18 @@ function initGame() {
       }
       if (hit) { scene.remove(b.mesh); bullets.splice(bi, 1); continue; }
 
+      // Горы — пуля упирается, за ними можно прятаться
+      for (var mti = 0; mti < mountains.length; mti++) {
+        var mtn = mountains[mti];
+        var mdx2 = b.mesh.position.x - mtn.x, mdz2 = b.mesh.position.z - mtn.z;
+        if (mdx2 * mdx2 + mdz2 * mdz2 < mtn.r * mtn.r && b.mesh.position.y < 9) {
+          spawnExplosion(b.mesh.position.clone(), 0xbbbbbb, 0.5);
+          hit = true;
+          break;
+        }
+      }
+      if (hit) { scene.remove(b.mesh); bullets.splice(bi, 1); continue; }
+
       // Дома
       for (var hji = 0; hji < houses.length; hji++) {
         var house = houses[hji];
@@ -5826,9 +5917,17 @@ function initGame() {
             disposeObject(house.group);
             game.score += 200;
             house.hp = -1;
-            if (Math.random() < 0.6) {
+            var hRoll = Math.random();
+            if (hRoll < 0.5) {
               spawnPickupAt(new THREE.Vector3(house.x, 0, house.z), 'chest');
               showToast('🎁 В ДОМЕ БЫЛ СУНДУК!');
+            } else if (hRoll < 0.82) {
+              var dGain = Math.random() < 0.2 ? 2 : 1;
+              game.diamonds += dGain;
+              if (diaEl) diaEl.textContent = game.diamonds;
+              showToast('💎 +' + dGain + ' АЛМАЗ!');
+              AudioEngine.chestPick();
+              saveProgress();
             } else {
               for (var hc = 0; hc < 4; hc++) {
                 spawnPickupAt(new THREE.Vector3(house.x + rand(-1.6, 1.6), 0, house.z + rand(-1.6, 1.6)), 'coin');
@@ -5911,6 +6010,31 @@ function initGame() {
       var ex = tank.position.x - en2.mesh.position.x;
       var ez = tank.position.z - en2.mesh.position.z;
       var ed = Math.sqrt(ex*ex + ez*ez) || 0.001;
+
+      // ВОР: не стреляет, догоняет и отбирает монеты
+      if (en2.type === 'thief') {
+        var tvx, tvz;
+        if (en2.flee > 0) {
+          en2.flee -= dt;
+          tvx = -ex / ed; tvz = -ez / ed;
+        } else {
+          tvx = ex / ed; tvz = ez / ed;
+          if (ed < 2.9) {
+            var stolen = Math.min(3, game.raceCoins);
+            if (stolen > 0) {
+              game.raceCoins -= stolen;
+              showToast('💰 ВОР УКРАЛ ' + stolen + ' МОНЕТ!');
+              try { AudioEngine.hurt(); } catch(err) {}
+            }
+            en2.flee = 3.2;
+          }
+        }
+        en2.mesh.position.x += tvx * en2.speed * dt;
+        en2.mesh.position.z += tvz * en2.speed * dt;
+        en2.mesh.rotation.y = Math.atan2(tvx, tvz) + Math.PI;
+        if (en2.flee <= 0 && Math.random() < 0.02) en2.flee = 0;
+        continue;
+      }
 
       // Дистанция боя зависит от типа: scout кружит, brute ломит, grunt держит середину
       var keep = en2.type === 'scout' ? 11 : (en2.type === 'brute' ? 7 : 5.5);
@@ -6204,6 +6328,7 @@ function initGame() {
     scoreEl.textContent = Math.floor(game.score);
     killEl.textContent = game.kills;
     coinEl.textContent = game.coins;
+    if (diaEl) diaEl.textContent = game.diamonds;
     var hpPct = Math.max(0, game.hp / game.maxHp * 100);
     hpFill.style.width = hpPct + '%';
     hpFill.classList.toggle('low', hpPct < 30);
