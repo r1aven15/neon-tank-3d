@@ -1216,7 +1216,7 @@
   <div id="promoStatus" class="promoStatus"></div>
   <button class="primary" id="setResetBtn" style="margin-top:8px;border-color:#ff5a78;color:#ffd6dd;background:rgba(255,60,90,0.18);box-shadow:none">СБРОСИТЬ ПРОГРЕСС</button>
   <button class="primary" id="setBackBtn" style="margin-top:6px">← НАЗАД</button>
-  <div class="ver">NEON TANK 3D · v6.0</div>
+  <div class="ver">NEON TANK 3D · v6.1</div>
 </div>
 
 <div id="adOverlay" class="hidden">
@@ -2131,7 +2131,7 @@ var LOCATIONS = {
     bg: 0x3a2410, fog: 0x5a3a18, fogDensity: 0.0082,
     groundColor: 0x8a6a3a, groundGlow: 0.42,
     gridColor: 0xffaa44, gridColor2: 0x664422,
-    treeLeafColor: 0x4a6a2a,
+    treeLeafColor: 0x6a5f2a,
     hazardType: 'quicksand', // вязкий песок
     hemiSky: 0xffaa66, hemiGround: 0x442211,
     sunColor: 0xffddaa,
@@ -2164,7 +2164,7 @@ var LOCATIONS = {
     bg: 0x060f04, fog: 0x1d3a10, fogDensity: 0.0088,
     groundColor: 0x24330f, groundGlow: 0.5,
     gridColor: 0x9dff00, gridColor2: 0x2a4a00,
-    treeLeafColor: 0x3f6a12,
+    treeLeafColor: 0x22380a,
     hazardType: null,
     hemiSky: 0x88aa44, hemiGround: 0x111a00,
     sunColor: 0xd8ff88,
@@ -2663,10 +2663,188 @@ function initGame() {
 
     var sky = g.createLinearGradient(0, 0, 0, 512);
     sky.addColorStop(0, skinHex(L.bg));
-    sky.addColorStop(0.45, mixCol(L.bg, L.fog, 0.5));
-    sky.addColorStop(0.78, skinHex(L.fog));
+    sky.addColorStop(0.55, mixCol(L.bg, L.fog, 0.35));
+    sky.addColorStop(0.86, mixCol(L.bg, L.fog, 0.72));
     sky.addColorStop(1, skinHex(L.fog));
     g.fillStyle = sky; g.fillRect(0, 0, 2048, 512);
+
+    function paintCity() {
+      var glow = g.createLinearGradient(0, 300, 0, 512);
+      glow.addColorStop(0, 'rgba(140,50,200,0)');
+      glow.addColorStop(1, 'rgba(150,60,220,0.5)');
+      g.fillStyle = glow; g.fillRect(0, 300, 2048, 212);
+
+      var layers = [
+        { y: 470, hMin: 26, hMax: 76, col: '#2a1e44', win: null, step: 38 },
+        { y: 486, hMin: 50, hMax: 132, col: '#1b1330', win: 'rgba(120,210,255,0.55)', step: 54 },
+        { y: 504, hMin: 66, hMax: 195, col: '#0c0816', win: 'rgba(255,90,220,0.6)', step: 72 }
+      ];
+      for (var li = 0; li < layers.length; li++) {
+        var l = layers[li];
+        var x = -30;
+        while (x < 2088) {
+          var w = l.step * (0.55 + Math.random() * 0.9);
+          var h = l.hMin + Math.random() * (l.hMax - l.hMin);
+          g.fillStyle = l.col;
+          g.fillRect(x, l.y - h, w, h + 40);
+          if (l.win) {
+            g.fillStyle = l.win;
+            for (var wy = l.y - h + 7; wy < l.y - 8; wy += 9) {
+              for (var wx = x + 4; wx < x + w - 5; wx += 8) {
+                if (Math.random() < 0.42) g.fillRect(wx, wy, 3, 4);
+              }
+            }
+          }
+          if (Math.random() < 0.22) {
+            g.fillStyle = l.col;
+            g.fillRect(x + w * 0.45, l.y - h - 16, 2, 16);
+            g.fillStyle = 'rgba(255,60,80,0.9)';
+            g.fillRect(x + w * 0.45 - 1, l.y - h - 17, 4, 3);
+          }
+          x += w + 3 + Math.random() * 11;
+        }
+      }
+      // неоновые вертикальные вывески
+      for (var ns = 0; ns < 14; ns++) {
+        var nx = Math.random() * 2048, ny = 380 + Math.random() * 90, nh = 12 + Math.random() * 26;
+        g.fillStyle = Math.random() < 0.5 ? 'rgba(255,40,200,0.55)' : 'rgba(60,220,255,0.5)';
+        g.fillRect(nx, ny, 3, nh);
+      }
+    }
+
+    function paintToxic() {
+      // мёртвый лес
+      for (var t = 0; t < 150; t++) {
+        var tx = Math.random() * 2048;
+        var th = 40 + Math.random() * 150;
+        var wob = (Math.random() - 0.5) * 18;
+        g.strokeStyle = 'rgba(8,16,4,' + (0.6 + Math.random() * 0.4).toFixed(2) + ')';
+        g.lineWidth = 1.6 + Math.random() * 2.2;
+        g.beginPath();
+        g.moveTo(tx, 512);
+        g.lineTo(tx + wob * 0.5, 512 - th * 0.6);
+        g.lineTo(tx + wob, 512 - th);
+        g.stroke();
+        for (var br = 0; br < 3; br++) {
+          var by = 512 - th * (0.35 + Math.random() * 0.55);
+          g.beginPath();
+          g.moveTo(tx + wob * 0.6, by);
+          g.lineTo(tx + wob * 0.6 + (Math.random() < 0.5 ? -1 : 1) * (8 + Math.random() * 16), by - 6 - Math.random() * 12);
+          g.stroke();
+        }
+      }
+      // трубы и баки завода
+      for (var f = 0; f < 9; f++) {
+        var fx = Math.random() * 2048, fw = 40 + Math.random() * 70, fh = 60 + Math.random() * 110;
+        g.fillStyle = 'rgba(20,30,12,0.92)';
+        g.fillRect(fx, 512 - fh, fw, fh);
+        g.fillStyle = 'rgba(120,255,60,0.5)';
+        g.fillRect(fx + 4, 512 - fh + 6, fw - 8, 3);
+        // труба
+        g.fillStyle = 'rgba(18,26,10,0.95)';
+        g.fillRect(fx + fw * 0.7, 512 - fh - 40 - Math.random() * 40, 8, 60);
+        // бак
+        g.beginPath();
+        g.arc(fx + fw * 0.3, 512 - fh * 0.45, 14 + Math.random() * 10, 0, 7);
+        g.fill();
+      }
+      // ядовитые лужи у самой кромки
+      for (var tp = 0; tp < 16; tp++) {
+        var tpx = Math.random() * 2048, tpy = 496 + Math.random() * 14;
+        var tpr = 8 + Math.random() * 26;
+        var tpg = g.createRadialGradient(tpx, tpy, 1, tpx, tpy, tpr);
+        tpg.addColorStop(0, 'rgba(190,255,60,0.9)');
+        tpg.addColorStop(0.5, 'rgba(130,230,20,0.5)');
+        tpg.addColorStop(1, 'rgba(90,180,0,0)');
+        g.fillStyle = tpg;
+        g.beginPath(); g.arc(tpx, tpy, tpr, 0, 7); g.fill();
+      }
+      // ядовитое свечение у земли
+      var tg = g.createLinearGradient(0, 452, 0, 512);
+      tg.addColorStop(0, 'rgba(120,255,40,0)');
+      tg.addColorStop(1, 'rgba(120,255,40,0.6)');
+      g.fillStyle = tg; g.fillRect(0, 452, 2048, 62);
+    }
+
+    function paintLava() {
+      // вулкан
+      // далёкие чёрные сопки для глубины
+      g.fillStyle = '#1d0d0b';
+      g.beginPath();
+      g.moveTo(-40, 512);
+      for (var hx = 0; hx <= 2048; hx += 64) {
+        g.lineTo(hx, 470 + Math.sin(hx * 0.0032) * 26 + Math.sin(hx * 0.011) * 10);
+      }
+      g.lineTo(2088, 512);
+      g.closePath(); g.fill();
+
+      // дымный столб
+      for (var sm = 0; sm < 9; sm++) {
+        var sr = 26 + Math.random() * 44;
+        var sxp = Math.random() * 2048;
+        var syp = 330 + Math.random() * 90;
+        var sg = g.createRadialGradient(sxp, syp, 3, sxp, syp, sr);
+        sg.addColorStop(0, 'rgba(70,36,28,0.4)');
+        sg.addColorStop(1, 'rgba(40,20,16,0)');
+        g.fillStyle = sg;
+        g.beginPath(); g.arc(sxp, syp, sr, 0, 7); g.fill();
+      }
+      // далёкие трубы
+      for (var ch = 0; ch < 10; ch++) {
+        var cx2 = Math.random() * 2048, chh = 40 + Math.random() * 90;
+        g.fillStyle = 'rgba(30,14,10,0.9)';
+        g.fillRect(cx2, 512 - chh, 10 + Math.random() * 8, chh);
+      }
+      // лавовое зарево у горизонта
+      var lgg = g.createLinearGradient(0, 440, 0, 512);
+      lgg.addColorStop(0, 'rgba(255,120,30,0.15)');
+      lgg.addColorStop(1, 'rgba(255,90,10,0.9)');
+      g.fillStyle = lgg; g.fillRect(0, 440, 2048, 72);
+    }
+
+    function paintDesert() {
+      var sun = g.createRadialGradient(1520, 250, 15, 1520, 250, 260);
+      sun.addColorStop(0, 'rgba(255,245,200,1)');
+      sun.addColorStop(0.35, 'rgba(255,200,110,0.85)');
+      sun.addColorStop(1, 'rgba(255,170,60,0)');
+      g.fillStyle = sun; g.beginPath(); g.arc(1520, 250, 260, 0, 7); g.fill();
+      // пирамиды
+      for (var p = 0; p < 3; p++) {
+        var px = 300 + p * 560 + Math.random() * 120;
+        var ph = 90 + p * 22;
+        g.fillStyle = p === 1 ? '#8a6438' : '#9c7444';
+        g.beginPath();
+        g.moveTo(px - ph * 0.95, 500);
+        g.lineTo(px, 500 - ph);
+        g.lineTo(px + ph * 0.95, 500);
+        g.closePath(); g.fill();
+        g.fillStyle = 'rgba(255,230,180,0.22)';
+        g.beginPath();
+        g.moveTo(px, 500 - ph);
+        g.lineTo(px + ph * 0.95, 500);
+        g.lineTo(px + ph * 0.2, 500);
+        g.closePath(); g.fill();
+      }
+      // дюны
+      for (var d = 0; d < 4; d++) {
+        g.fillStyle = ['#a97b4e', '#bd8e5c', '#cfa06a', '#e0b581'][d];
+        g.beginPath();
+        g.moveTo(0, 512);
+        for (var dx = 0; dx <= 2048; dx += 24) {
+          g.lineTo(dx, 468 + d * 12 + Math.sin(dx * 0.004 + d) * (10 - d * 2) + Math.sin(dx * 0.013 + d * 2) * 5);
+        }
+        g.lineTo(2048, 512);
+        g.closePath(); g.fill();
+      }
+      // кактусы
+      for (var cc = 0; cc < 22; cc++) {
+        var cxx = Math.random() * 2048, cyy = 486 + Math.random() * 20, chh = 10 + Math.random() * 18;
+        g.strokeStyle = 'rgba(60,80,40,0.75)';
+        g.lineWidth = 2.4;
+        g.beginPath(); g.moveTo(cxx, cyy); g.lineTo(cxx, cyy - chh); g.stroke();
+        g.beginPath(); g.moveTo(cxx, cyy - chh * 0.55); g.lineTo(cxx - 6, cyy - chh * 0.55); g.lineTo(cxx - 6, cyy - chh * 0.85); g.stroke();
+      }
+    }
 
     function ridge(baseY, color, count, minH, maxH, step, jitter) {
       g.fillStyle = color;
@@ -2694,40 +2872,33 @@ function initGame() {
       ridge(482, '#a9c6dd', 17, 80, 140, 130);
       ridge(492, '#d6ecfb', 23, 50, 95, 96);
       ridge(502, '#ffffff', 30, 20, 55, 74);
+      for (var st = 0; st < 70; st++) {
+        var sx2 = Math.random() * 2048, sh2 = 12 + Math.random() * 26;
+        g.fillStyle = 'rgba(40,80,70,0.75)';
+        g.beginPath();
+        g.moveTo(sx2 - 4, 512); g.lineTo(sx2, 512 - sh2); g.lineTo(sx2 + 4, 512);
+        g.closePath(); g.fill();
+      }
+    } else if (loc === 'city') {
+      paintCity();
+    } else if (loc === 'toxic') {
+      paintToxic();
     } else if (loc === 'lava') {
-      ridge(470, '#2c1210', 11, 130, 200, 200);
-      g.globalAlpha = 0.45;
-      ridge(474, '#ff6a24', 11, 100, 170, 200);
-      g.globalAlpha = 1;
-      var lg = g.createLinearGradient(0, 470, 0, 512);
-      lg.addColorStop(0, 'rgba(255,140,40,0.95)');
-      lg.addColorStop(1, 'rgba(120,20,0,1)');
-      g.fillStyle = lg; g.fillRect(0, 470, 2048, 42);
-      for (var lv = 0; lv < 26; lv++) {
-        g.fillStyle = 'rgba(255,' + (120 + Math.random() * 90 | 0) + ',20,0.75)';
-        g.fillRect(Math.random() * 2048, 430 + Math.random() * 40, 3 + Math.random() * 5, 2 + Math.random() * 3);
-      }
+      paintLava();
     } else if (loc === 'desert') {
-      var sun = g.createRadialGradient(1520, 250, 15, 1520, 250, 260);
-      sun.addColorStop(0, 'rgba(255,245,200,1)');
-      sun.addColorStop(0.35, 'rgba(255,200,110,0.85)');
-      sun.addColorStop(1, 'rgba(255,170,60,0)');
-      g.fillStyle = sun; g.beginPath(); g.arc(1520, 250, 260, 0, 7); g.fill();
-      ridge(470, '#a97b4e', 9, 90, 150, 240);
-      ridge(482, '#c69a6a', 13, 55, 100, 165);
-      g.fillStyle = '#d8b183';
-      g.beginPath();
-      g.moveTo(0, 512);
-      for (var dx = 0; dx <= 2048; dx += 32) {
-        g.lineTo(dx, 486 + Math.sin(dx * 0.004) * 14 + Math.sin(dx * 0.011) * 7);
-      }
-      g.lineTo(2048, 512);
-      g.closePath(); g.fill();
+      paintDesert();
     } else {
-      ridge(470, '#2f7a5e', 12, 100, 175, 180);
-      ridge(482, '#3f9070', 17, 65, 125, 130);
-      ridge(492, '#54a884', 23, 40, 85, 96);
-      ridge(502, '#74c39c', 30, 18, 50, 74);
+      // GREEN VALLEY: пологие холмы + кромка леса
+      ridge(474, '#2f7a5e', 10, 60, 110, 210);
+      ridge(486, '#3f9070', 15, 40, 80, 145);
+      ridge(496, '#54a884', 22, 22, 55, 100);
+      for (var tl = 0; tl < 150; tl++) {
+        var tlx = Math.random() * 2048, tlh = 10 + Math.random() * 24;
+        g.fillStyle = 'rgba(24,72,48,0.8)';
+        g.beginPath();
+        g.moveTo(tlx - 5, 512); g.lineTo(tlx, 512 - tlh); g.lineTo(tlx + 5, 512);
+        g.closePath(); g.fill();
+      }
       for (var hb = 0; hb < 90; hb++) {
         g.fillStyle = 'rgba(120,255,190,0.5)';
         g.fillRect(Math.random() * 2048, 470 + Math.random() * 30, 2, 2);
@@ -2824,17 +2995,24 @@ function initGame() {
     else if (loc === 'toxic') { wallCol = 0x4a5226; roofCol = 0x33400f; winCol = 0xccff44; winEmi = 0x9dff00; }
     else if (loc === 'snow') { wallCol = 0x9fb4c4; roofCol = 0x6a8098; }
     var wallMat = new THREE.MeshStandardMaterial({ color: wallCol, roughness: 0.8 });
-    var walls = new THREE.Mesh(new THREE.BoxGeometry(4, 3, 4), wallMat);
-    walls.position.y = 1.5; walls.castShadow = true; walls.receiveShadow = true;
+    var wallH = loc === 'city' ? 8 : 3;
+    var walls = new THREE.Mesh(new THREE.BoxGeometry(4, wallH, 4), wallMat);
+    walls.position.y = wallH / 2; walls.castShadow = true; walls.receiveShadow = true;
     house.add(walls);
     var roofMat = new THREE.MeshStandardMaterial({
       color: roofCol, roughness: 0.7,
       emissive: loc === 'city' ? 0xff00cc : 0x000000,
       emissiveIntensity: loc === 'city' ? 0.35 : 0
     });
-    var roof = new THREE.Mesh(new THREE.ConeGeometry(3.2, 2, 4), roofMat);
-    roof.position.y = 4;
-    roof.rotation.y = Math.PI / 4;
+    var roof;
+    if (loc === 'city') {
+      roof = new THREE.Mesh(new THREE.BoxGeometry(4.5, 0.5, 4.5), roofMat);
+      roof.position.y = wallH + 0.25;
+    } else {
+      roof = new THREE.Mesh(new THREE.ConeGeometry(3.2, 2, 4), roofMat);
+      roof.position.y = wallH + 1;
+      roof.rotation.y = Math.PI / 4;
+    }
     roof.castShadow = true;
     house.add(roof);
     var windowMat = new THREE.MeshStandardMaterial({
@@ -2843,6 +3021,12 @@ function initGame() {
     var win1 = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.8, 0.1), windowMat);
     win1.position.set(-1.2, 1.7, 2.01); house.add(win1);
     var win2 = win1.clone(); win2.position.x = 1.2; house.add(win2);
+    if (loc === 'city') {
+      for (var wy2 = 3.4; wy2 < wallH - 0.8; wy2 += 2.1) {
+        var w3 = win1.clone(); w3.position.set(-1.2, wy2, 2.01); house.add(w3);
+        var w4 = win1.clone(); w4.position.set(1.2, wy2, 2.01); house.add(w4);
+      }
+    }
     house.position.set(x, 0, z);
     scene.add(house);
     houses.push({ group: house, hp: 10, maxHp: 10, x: x, z: z, walls: walls, roof: roof });
@@ -3020,7 +3204,7 @@ function initGame() {
   }
 
   function buildGrass(loc) {
-    var tints = { green: 0x5fae45, snow: 0xe4f0ff, desert: 0xd9bf85, lava: 0xff9a55 };
+    var tints = { green: 0x5fae45, snow: 0xe4f0ff, desert: 0xd9bf85, lava: 0xff9a55, toxic: 0x86c23c, city: 0x3f3f56, space: 0x5a5a7a };
     var tint = tints[loc] || 0xffffff;
     var geo = mergeCrossPlanes(1.15, 1.05);
     var mat = new THREE.MeshBasicMaterial({
@@ -4479,7 +4663,7 @@ function initGame() {
         buildHouse(-28, -6, loc); buildHouse(26, -2, loc); buildHouse(-9, 24, loc); buildHouse(12, -26, loc);
       }
     }
-    var treeCount = loc === 'lava' ? 12 : (loc === 'space' ? 0 : (loc === 'city' ? 0 : (loc === 'toxic' ? 16 : 20)));
+    var treeCount = loc === 'lava' ? 12 : (loc === 'space' ? 0 : (loc === 'city' ? 0 : (loc === 'toxic' ? 11 : 20)));
     for (var ti = 0; ti < treeCount; ti++) {
       var tx = rand(-35, 35), tz = rand(-35, 35);
       if (Math.abs(tx + 15) < 5 && Math.abs(tz + 12) < 5) continue;
@@ -4489,29 +4673,8 @@ function initGame() {
     var rockCount = loc === 'lava' ? 20 : 15;
     for (var ri = 0; ri < rockCount; ri++) buildRock(rand(-35, 35), rand(-35, 35), loc);
 
-    // внешнее кольцо: горы-укрытия и редколесье (в космосе — только корабли)
-    if (loc !== 'space') for (var mI = 0; mI < 14; mI++) {
-      var mAng = (mI / 14) * Math.PI * 2 + rand(-0.18, 0.18);
-      var mRad = rand(96, 126);
-      buildMountain(Math.cos(mAng) * mRad, Math.sin(mAng) * mRad, loc);
-    }
-    // дальний хребет: тёмные силуэты в дымке — дают глубину
-    if (loc !== 'space' && loc !== 'city') {
-      var farGeos = [new THREE.ConeGeometry(24, 46, 7, 2), new THREE.ConeGeometry(30, 58, 6, 2), new THREE.ConeGeometry(19, 38, 8, 2)];
-      var farMat = new THREE.MeshStandardMaterial({
-        color: new THREE.Color(L.groundColor).multiplyScalar(0.45),
-        roughness: 1, flatShading: true
-      });
-      for (var fm = 0; fm < 14; fm++) {
-        var fa = (fm / 14) * Math.PI * 2 + rand(-0.16, 0.16);
-        var fr = rand(148, 198);
-        var fmesh = new THREE.Mesh(farGeos[fm % 3], farMat);
-        fmesh.position.set(Math.cos(fa) * fr, 0, Math.sin(fa) * fr);
-        fmesh.rotation.y = rand(0, 3);
-        fmesh.scale.setScalar(rand(0.85, 1.5));
-        backdrop.add(fmesh);
-      }
-    }
+    // горизонт: у каждой локации своя тема
+    buildHorizon(loc);
     for (var oi = 0; oi < (loc === 'space' ? 0 : 26); oi++) {
       var oAng = rand(0, Math.PI * 2), oRad = rand(24, 82);
       buildTree(Math.cos(oAng) * oRad, Math.sin(oAng) * oRad, rand(0.8, 1.5), loc);
@@ -5164,6 +5327,177 @@ function initGame() {
     for (var e = 0; e < 18; e++) addRiser(0xff7722, 0.5, 44 + (e % 5) * 5, 0.5, 16, 1.3 + (e % 3) * 0.6, 0.6);
   }
 
+  var horizonObjs = [];
+
+  function clearHorizon() {
+    for (var i = 0; i < horizonObjs.length; i++) {
+      backdrop.remove(horizonObjs[i]);
+      disposeObject(horizonObjs[i]);
+    }
+    horizonObjs.length = 0;
+  }
+
+  function hAdd(o) { backdrop.add(o); horizonObjs.push(o); return o; }
+
+  function makeWinTex(col) {
+    var c = document.createElement('canvas'); c.width = 32; c.height = 64;
+    var g = c.getContext('2d');
+    g.fillStyle = '#000'; g.fillRect(0, 0, 32, 64);
+    for (var y = 3; y < 62; y += 7) {
+      for (var x = 3; x < 30; x += 7) {
+        if (Math.random() < 0.42) {
+          g.fillStyle = col;
+          g.globalAlpha = 0.35 + Math.random() * 0.65;
+          g.fillRect(x, y, 4, 4);
+        }
+      }
+    }
+    g.globalAlpha = 1;
+    var t = new THREE.CanvasTexture(c);
+    t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    return t;
+  }
+
+  function buildCityHorizon(L) {
+    var winA = makeWinTex('#7fe4ff');
+    var winB = makeWinTex('#ff5ad8');
+    var bodyMat = new THREE.MeshStandardMaterial({ color: 0x0c0a16, roughness: 0.85, metalness: 0.25 });
+    for (var i = 0; i < 34; i++) {
+      var ang = (i / 34) * Math.PI * 2 + rand(-0.05, 0.05);
+      var rad = rand(100, 158);
+      var w = rand(8, 17), d = rand(8, 17), h = rand(18, 64);
+      var m = bodyMat.clone();
+      m.emissive = new THREE.Color(i % 3 === 0 ? 0xff5ad8 : 0x6fdcff);
+      m.emissiveIntensity = 0.85;
+      m.emissiveMap = (i % 3 === 0 ? winB : winA);
+      m.map = m.emissiveMap;
+      var b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m);
+      b.position.set(Math.cos(ang) * rad, h / 2, Math.sin(ang) * rad);
+      b.rotation.y = rand(0, 3);
+      hAdd(b);
+      if (i % 4 === 0) {
+        var strip = new THREE.Mesh(
+          new THREE.BoxGeometry(w * 1.03, 0.7, d * 1.03),
+          new THREE.MeshBasicMaterial({ color: (i % 8 === 0) ? 0xff2ad0 : 0x2af0ff, fog: false })
+        );
+        strip.position.set(b.position.x, h + 0.4, b.position.z);
+        hAdd(strip);
+      }
+    }
+  }
+
+  function buildToxicHorizon(L) {
+    var metal = new THREE.MeshStandardMaterial({ color: 0x2a3320, roughness: 0.9, metalness: 0.45, flatShading: true });
+    var deadMat = new THREE.MeshStandardMaterial({ color: 0x1c2410, roughness: 1, flatShading: true });
+    for (var i = 0; i < 10; i++) {
+      var ang = rand(0, 6.28), rad = rand(102, 152);
+      var r = rand(4, 9), h = rand(8, 16);
+      var tank = new THREE.Mesh(new THREE.CylinderGeometry(r, r, h, 10), metal);
+      tank.position.set(Math.cos(ang) * rad, h / 2, Math.sin(ang) * rad);
+      hAdd(tank);
+      var pipe = new THREE.Mesh(new THREE.CylinderGeometry(0.9, 0.9, rand(12, 24), 6), metal);
+      pipe.rotation.z = Math.PI / 2;
+      pipe.rotation.y = rand(0, 3);
+      pipe.position.set(tank.position.x, h * 0.72, tank.position.z);
+      hAdd(pipe);
+    }
+    for (var t = 0; t < 14; t++) {
+      var a2 = rand(0, 6.28), r2 = rand(96, 152);
+      var grp = new THREE.Group();
+      var trunkH = rand(7, 14);
+      var trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.75, trunkH, 5), deadMat);
+      trunk.position.y = trunkH / 2;
+      grp.add(trunk);
+      for (var br = 0; br < 3; br++) {
+        var branch = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.28, rand(3, 5.5), 4), deadMat);
+        branch.position.y = trunkH * (0.5 + br * 0.16);
+        branch.rotation.z = rand(0.55, 1.15) * (br % 2 ? 1 : -1);
+        branch.rotation.y = rand(0, 3);
+        grp.add(branch);
+      }
+      grp.position.set(Math.cos(a2) * r2, 0, Math.sin(a2) * r2);
+      hAdd(grp);
+    }
+    for (var p = 0; p < 10; p++) {
+      var a3 = rand(0, 6.28), r3 = rand(96, 146);
+      var pool = bgGlowSpr(0x9dff00, rand(12, 24), 0.35);
+      pool.position.set(Math.cos(a3) * r3, 0.4, Math.sin(a3) * r3);
+      hAdd(pool);
+    }
+  }
+
+  function buildLavaHorizon(L) {
+    var rockMat = new THREE.MeshStandardMaterial({
+      color: 0x2a1512, roughness: 0.95, flatShading: true,
+      emissive: 0x2a0a00, emissiveIntensity: 0.5
+    });
+    for (var i = 0; i < 2; i++) {
+      var ang = i === 0 ? 1.15 : 4.05;
+      var rad = i === 0 ? 224 : 244;
+      var h = i === 0 ? 46 : 34, r = h * 1.75;
+      var cone = new THREE.Mesh(new THREE.ConeGeometry(r, h, 12, 3), rockMat);
+      cone.position.set(Math.cos(ang) * rad, h / 2, Math.sin(ang) * rad);
+      hAdd(cone);
+      var crater = bgGlowSpr(0xff5522, r * 0.32, 0.75);
+      crater.position.set(cone.position.x, h - 3, cone.position.z);
+      hAdd(crater);
+      var smoke = bgGlowSpr(0x552222, r * 0.55, 0.2);
+      smoke.position.set(cone.position.x, h + 14, cone.position.z);
+      hAdd(smoke);
+    }
+    for (var c = 0; c < 10; c++) {
+      var a2 = rand(0, 6.28), r2 = rand(128, 178);
+      var ch = rand(8, 16);
+      var chim = new THREE.Mesh(new THREE.CylinderGeometry(1.2, 1.9, ch, 8), rockMat);
+      chim.position.set(Math.cos(a2) * r2, ch / 2, Math.sin(a2) * r2);
+      hAdd(chim);
+      var tip = bgGlowSpr(0xff6622, 3, 0.5);
+      tip.position.set(chim.position.x, ch + 1, chim.position.z);
+      hAdd(tip);
+    }
+  }
+
+  function buildDesertHorizon(L) {
+    var sand = new THREE.MeshStandardMaterial({ color: 0xb08a5c, roughness: 1, flatShading: true });
+    var sandDark = new THREE.MeshStandardMaterial({ color: 0x8e6c44, roughness: 1, flatShading: true });
+    for (var i = 0; i < 3; i++) {
+      var ang = 0.6 + i * 1.9, rad = 136 + i * 14;
+      var h = 26 + i * 7;
+      var p = new THREE.Mesh(new THREE.ConeGeometry(h * 0.78, h, 4, 1), sandDark);
+      p.position.set(Math.cos(ang) * rad, h / 2, Math.sin(ang) * rad);
+      p.rotation.y = Math.PI / 4 + rand(-0.2, 0.2);
+      hAdd(p);
+    }
+    for (var d = 0; d < 10; d++) {
+      var a2 = rand(0, 6.28), r2 = rand(96, 152);
+      var dune = new THREE.Mesh(new THREE.SphereGeometry(rand(13, 27), 10, 6), sand);
+      dune.scale.y = 0.28;
+      dune.position.set(Math.cos(a2) * r2, -2, Math.sin(a2) * r2);
+      hAdd(dune);
+    }
+    for (var k = 0; k < 12; k++) {
+      var a3 = rand(0, 6.28), r3 = rand(98, 150);
+      var rock = new THREE.Mesh(new THREE.DodecahedronGeometry(rand(2.5, 5), 0), sandDark);
+      rock.position.set(Math.cos(a3) * r3, rand(0.5, 2), Math.sin(a3) * r3);
+      hAdd(rock);
+    }
+  }
+
+  function buildHorizon(loc) {
+    clearHorizon();
+    if (loc === 'space') return;
+    if (loc === 'city') { buildCityHorizon(LOCATIONS.city); return; }
+    if (loc === 'toxic') { buildToxicHorizon(LOCATIONS.toxic); return; }
+    if (loc === 'lava') { buildLavaHorizon(LOCATIONS.lava); return; }
+    if (loc === 'desert') { buildDesertHorizon(LOCATIONS.desert); return; }
+    var mCount = 16;
+    for (var mI = 0; mI < mCount; mI++) {
+      var mAng = (mI / mCount) * Math.PI * 2 + rand(-0.14, 0.14);
+      var mRad = rand(102, 142);
+      buildMountain(Math.cos(mAng) * mRad, Math.sin(mAng) * mRad, loc);
+    }
+  }
+
   function buildToxic(accent) {
     // кислотные лужи
     for (var p = 0; p < 6; p++) {
@@ -5191,13 +5525,13 @@ function initGame() {
       var gl = bgGlowSpr(cc, 3.4, 0.5);
       car.add(gl);
       themeProps.push({
-        type: 'drift', mesh: car, radius: 52 + (c % 4) * 13, y: 13 + (c % 3) * 6,
+        type: 'drift', mesh: car, radius: 96 + (c % 4) * 14, y: 14 + (c % 3) * 7,
         speed: 0.07 + (c % 3) * 0.035, phase: c * 0.7, bob: 0.2
       });
     }
     // неоновые вывески
     for (var s2 = 0; s2 < 8; s2++) {
-      var sa = rand(0, 6.28), sr = rand(32, 62);
+      var sa = rand(0, 6.28), sr = rand(92, 128);
       var sign = new THREE.Mesh(
         new THREE.BoxGeometry(0.5, 9, 4.5),
         new THREE.MeshBasicMaterial({
