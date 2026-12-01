@@ -5,7 +5,7 @@
 Браузерная 3D-игра на Three.js: танковый выживач с волнами врагов, боссами, магазином и апгрейдами.
 
 **Играть:** https://r1aven15.github.io/neon-tank-3d/
-**Android APK:** [v5.8](https://github.com/r1aven15/neon-tank-3d/releases/download/v5.8/neon-tank-3d-v5.8.apk) · [всегда свежий с сайта](https://r1aven15.github.io/neon-tank-3d/neon-tank-3d.apk) · [все релизы](https://github.com/r1aven15/neon-tank-3d/releases)
+**Android APK:** [v5.9](https://github.com/r1aven15/neon-tank-3d/releases/download/v5.9/neon-tank-3d-v5.9.apk) · [всегда свежий с сайта](https://r1aven15.github.io/neon-tank-3d/neon-tank-3d.apk) · [все релизы](https://github.com/r1aven15/neon-tank-3d/releases)
 
 | Игра | APK |
 |---|---|
@@ -14,6 +14,12 @@
 > 💰 Как запустить и монетизировать: [MONETIZATION.md](MONETIZATION.md)
 
 > 🧠 Продолжаешь работу новым чатом? Смотри [HANDOFF.md](HANDOFF.md) — там весь контекст проекта, архитектура и команды.
+
+## v5.9 — видно, что делает скин
+- ⚡ Tesla: настоящая ломаная молния с ядром, цепь до 3 врагов, пассивные искры вокруг танка
+- 🌋 Magma: лавовое кольцо на земле = точный радиус ауры, угольки, мерцание
+- 💥 Nova: ударная волна показывает реальный радиус
+- ➕ Кольца и молнии корректно чистятся (нет утечек геометрии)
 
 ## v5.8 — новый режим «ТИР 60»
 - 🎯 60 секунд, мишени-кольца с лучом от земли
