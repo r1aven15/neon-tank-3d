@@ -725,6 +725,9 @@
     color: #cfefff; font-family: monospace; font-size: 10px; line-height: 1.3;
     resize: none; word-break: break-all;
   }
+  .offLabel { font-size: 9.5px; letter-spacing: 1px; color: #6f9ab0; margin: 8px 0 -2px; font-weight: 700; }
+  .offRow { display: flex; gap: 8px; }
+  .offRow button { flex: 1; font-size: 10px !important; padding: 8px 4px !important; }
   #offStatus { font-size: 11px; font-weight: 800; margin-top: 6px; text-align: center; color: #ffd166; }
   #coopDiag {
     font-size: 12px; font-weight: 800; letter-spacing: 0.4px; margin: 6px 0 4px;
@@ -1156,7 +1159,7 @@
   <div id="promoStatus" class="promoStatus"></div>
   <button class="primary" id="setResetBtn" style="margin-top:8px;border-color:#ff5a78;color:#ffd6dd;background:rgba(255,60,90,0.18);box-shadow:none">СБРОСИТЬ ПРОГРЕСС</button>
   <button class="primary" id="setBackBtn" style="margin-top:6px">← НАЗАД</button>
-  <div class="ver">NEON TANK 3D · v5.6</div>
+  <div class="ver">NEON TANK 3D · v5.7</div>
 </div>
 
 <div id="adOverlay" class="hidden">
@@ -1200,9 +1203,15 @@
       <p class="coopDesc">Без интернета и сервера. Оба телефона в одной Wi-Fi сети.</p>
       <div id="offStatus">Шаг 1: хозяин жмёт «СОЗДАТЬ КОД»</div>
       <button id="offHostBtn">1️⃣ СОЗДАТЬ КОД (я хозяин)</button>
+      <div class="offLabel">⬆ ТВОЙ КОД — отправь другу</div>
       <textarea id="offCodeOut" readonly rows="3" placeholder="здесь появится код"></textarea>
       <button id="offCopyBtn">📋 КОПИРОВАТЬ КОД</button>
+      <div class="offLabel">⬇ КОД ДРУГА — вставь сюда</div>
       <textarea id="offCodeIn" rows="3" placeholder="вставь сюда код друга"></textarea>
+      <div class="offRow">
+        <button id="offPasteBtn">📥 ВСТАВИТЬ</button>
+        <button id="offResetBtn">↺ СБРОС</button>
+      </div>
       <button id="offApplyBtn">2️⃣ ПОДКЛЮЧИТЬ</button>
       <p class="offHint">Хозяин: код → другу. Друг: вставляет код → получает ответ → отправляет обратно. Хозяин: вставляет ответ → ПОДКЛЮЧИТЬ.</p>
     </div>
@@ -3222,6 +3231,8 @@ function initGame() {
       bindClick(document.getElementById('offHostBtn'), offHostStart);
       bindClick(document.getElementById('offCopyBtn'), offCopy);
       bindClick(document.getElementById('offApplyBtn'), offApply);
+      bindClick(document.getElementById('offPasteBtn'), offPaste);
+      bindClick(document.getElementById('offResetBtn'), offReset);
       var ci = document.getElementById('offCodeIn');
       if (ci) ci.addEventListener('focus', function () { this.select(); });
     }
@@ -3447,7 +3458,7 @@ function initGame() {
   }
 
   // ===== ОФЛАЙН-КООП: локальный Wi-Fi, без сигнального сервера =====
-  var OFF = { pc: null, dc: null, stage: 'idle', cands: [] };
+  var OFF = { pc: null, dc: null, stage: 'idle', cands: [], busy: false, tmr: 0 };
 
   function offStatus(msg, color) {
     var el = document.getElementById('offStatus');
@@ -3466,8 +3477,25 @@ function initGame() {
       pc.addEventListener('icegatheringstatechange', function () {
         if (pc.iceGatheringState === 'complete') fin();
       });
-      setTimeout(fin, 6000);
+      setTimeout(fin, 10000);
     });
+  }
+
+  function offErrText(e) {
+    var m = (e && e.message) || String(e);
+    if (m.indexOf('wrong state') >= 0) return 'Ответ уже принят. Если игра не началась — нажми «СБРОС» и начни заново.';
+    if (m.indexOf('Invalid') >= 0 || m.indexOf('parse') >= 0) return 'Код повреждён — скопируй его целиком, без обрезки.';
+    if (m.indexOf('m-line') >= 0 || m.indexOf('m-line index') >= 0) return 'Код от другой попытки. Сделай «СБРОС» и создай новый код.';
+    return 'Не получилось: ' + m.slice(0, 90);
+  }
+
+  function offWatchPc(pc) {
+    pc.onconnectionstatechange = function () {
+      var st = pc.connectionState;
+      if (st === 'connected') offStatus('✅ Соединение установлено!', '#7dffb0');
+      else if (st === 'failed') offStatus('❌ Не соединилось. Проверь: один Wi-Fi, VPN выключен, изоляция клиентов на роутере выключена.', '#ff8090');
+      else if (st === 'disconnected') offStatus('Связь пропала...', '#ffd166');
+    };
   }
 
   function offB64(str) { return btoa(str).replace(/=+$/, ''); }
@@ -3559,12 +3587,16 @@ function initGame() {
 
   async function offHostStart() {
     if (!window.RTCPeerConnection) { offStatus('Браузер не поддерживает WebRTC', '#ff8090'); return; }
+    if (OFF.busy) return;
+    OFF.busy = true;
     try {
+      if (OFF.pc) { try { OFF.pc.close(); } catch (e0) {} }
       OFF.stage = 'host-wait-answer';
       OFF.cands = [];
       NET_ROLE = 'host';
       var pc = offNewPc();
       OFF.pc = pc;
+      offWatchPc(pc);
       pc.onicecandidate = function (e) { if (e.candidate) OFF.cands.push(e.candidate.candidate); };
       offWireDc(pc.createDataChannel('nt3d', { ordered: true }), true);
       var offer = await pc.createOffer();
@@ -3574,20 +3606,33 @@ function initGame() {
       var code = offPack('offer', pc.localDescription.sdp, OFF.cands);
       if (!code) { offStatus('Не удалось собрать код', '#ff8090'); return; }
       offShowCode(code);
-      offStatus('Скопируй код и отправь другу. Потом вставь его ответ ниже.', '#7dffb0');
+      offStatus(OFF.cands.length
+        ? 'Скопируй код и отправь другу. Потом вставь его ОТВЕТ ниже.'
+        : '⚠ В сети не нашлось адресов. Проверь, что Wi-Fi включён.', OFF.cands.length ? '#7dffb0' : '#ff8090');
     } catch (e) {
-      offStatus('Ошибка: ' + (e.message || e), '#ff8090');
+      offStatus(offErrText(e), '#ff8090');
+    } finally {
+      OFF.busy = false;
     }
   }
 
   async function offGuestAnswer(code) {
     var o = offUnpack(code);
-    if (!o || o.t !== 'offer') { offStatus('Это не код хозяина', '#ff8090'); return; }
+    if (!o) { offStatus('Код не распознан — скопируй его целиком', '#ff8090'); return; }
+    if (OFF.stage.indexOf('host') === 0) {
+      offStatus('Ты ХОЗЯИН — вставь код-ОТВЕТ от друга, а не свой код.', '#ff8090');
+      return;
+    }
+    if (o.t !== 'offer') { offStatus('Это код-ответ. Тебе нужен код ХОЗЯИНА (первый).', '#ff8090'); return; }
+    if (OFF.busy) return;
+    OFF.busy = true;
     try {
+      if (OFF.pc) { try { OFF.pc.close(); } catch (e0) {} }
       OFF.cands = [];
       NET_ROLE = 'client';
       var pc = offNewPc();
       OFF.pc = pc;
+      offWatchPc(pc);
       pc.onicecandidate = function (e) { if (e.candidate) OFF.cands.push(e.candidate.candidate); };
       pc.ondatachannel = function (e) { offWireDc(e.channel, false); };
       await pc.setRemoteDescription({ type: 'offer', sdp: offBuildSdp(o) });
@@ -3599,30 +3644,87 @@ function initGame() {
       if (!out) { offStatus('Не удалось собрать ответ', '#ff8090'); return; }
       OFF.stage = 'guest-done';
       offShowCode(out);
-      offStatus('Готово! Отправь этот ответ хозяину.', '#7dffb0');
+      offStatus('Готово! Отправь этот ответ хозяину и жди старта.', '#7dffb0');
+      clearTimeout(OFF.tmr);
+      OFF.tmr = setTimeout(function () {
+        if (!NET.connected) offStatus('Хозяин ещё не подключился. Отправь ему код-ответ и подожди.', '#ffd166');
+      }, 25000);
     } catch (e) {
-      offStatus('Ошибка: ' + (e.message || e), '#ff8090');
+      offStatus(offErrText(e), '#ff8090');
+    } finally {
+      OFF.busy = false;
     }
   }
 
   async function offHostTakeAnswer(code) {
     var o = offUnpack(code);
-    if (!o || o.t !== 'answer') { offStatus('Это не ответ друга', '#ff8090'); return; }
+    if (!o) { offStatus('Код не распознан — скопируй его целиком', '#ff8090'); return; }
+    if (o.t !== 'answer') { offStatus('Это не код-ОТВЕТ. Нужен ответ друга (второй код).', '#ff8090'); return; }
+    if (!OFF.pc) { offStatus('Сначала нажми «1️⃣ СОЗДАТЬ КОД»', '#ff8090'); return; }
+    if (OFF.pc.signalingState === 'stable') {
+      offStatus('Ответ уже принят — жди соединения. Если тишина 20 сек, нажми «СБРОС» и повтори.', '#ffd166');
+      return;
+    }
+    if (OFF.pc.signalingState !== 'have-local-offer') {
+      offStatus('Сессия сбилась. Нажми «СБРОС» и создай код заново.', '#ff8090');
+      return;
+    }
+    if (OFF.busy) return;
+    OFF.busy = true;
     try {
       await OFF.pc.setRemoteDescription({ type: 'answer', sdp: offBuildSdp(o) });
       OFF.stage = 'host-connected';
-      offStatus('Ждём соединения...', '#ffd166');
+      offStatus('Ответ принят. Соединяюсь...', '#ffd166');
+      clearTimeout(OFF.tmr);
+      OFF.tmr = setTimeout(function () {
+        if (!NET.connected) offStatus('Тишина 20 сек. Проверь: один Wi-Fi, VPN выключен, изоляция клиентов на роутере выключена. Не помогло — «СБРОС».', '#ffd166');
+      }, 20000);
     } catch (e) {
-      offStatus('Ошибка: ' + (e.message || e), '#ff8090');
+      offStatus(offErrText(e), '#ff8090');
+    } finally {
+      OFF.busy = false;
     }
+  }
+
+  function offPaste() {
+    var inp = document.getElementById('offCodeIn');
+    if (navigator.clipboard && navigator.clipboard.readText) {
+      navigator.clipboard.readText().then(function (t) {
+        if (inp && t) { inp.value = t.trim(); offStatus('Вставлено. Жми «2️⃣ ПОДКЛЮЧИТЬ»', '#7dffb0'); }
+      }, function () {
+        offStatus('Нет доступа к буферу — вставь вручную (долгое нажатие → Вставить)', '#ffd166');
+      });
+    } else {
+      offStatus('Нет доступа к буферу — вставь вручную', '#ffd166');
+    }
+  }
+
+  function offReset() {
+    try { if (OFF.pc) OFF.pc.close(); } catch (e) {}
+    try { if (OFF.dc) OFF.dc.close(); } catch (e) {}
+    OFF.pc = null; OFF.dc = null; OFF.stage = 'idle'; OFF.cands = []; OFF.busy = false;
+    clearTimeout(OFF.tmr);
+    NET.conn = null; NET.connected = false; NET.hostReady = false;
+    var o1 = document.getElementById('offCodeOut'), o2 = document.getElementById('offCodeIn');
+    if (o1) o1.value = '';
+    if (o2) o2.value = '';
+    offStatus('Сброшено. Шаг 1: «СОЗДАТЬ КОД»', '#ffd166');
   }
 
   function offApply() {
     var inp = document.getElementById('offCodeIn');
     var code = inp ? inp.value.trim() : '';
-    if (!code) { offStatus('Вставь код друга', '#ff8090'); return; }
-    if (OFF.stage === 'host-wait-answer' || OFF.stage === 'host-connected') offHostTakeAnswer(code);
-    else offGuestAnswer(code);
+    if (!code) { offStatus('Вставь код друга в поле выше', '#ff8090'); return; }
+    var o = offUnpack(code);
+    if (!o) { offStatus('Код не распознан — скопируй его целиком', '#ff8090'); return; }
+    var isHost = OFF.stage.indexOf('host') === 0;
+    if (o.t === 'answer') {
+      if (!isHost) { offStatus('Это код-ОТВЕТ — его вставляет ХОЗЯИН. Тебе нужен его первый код.', '#ff8090'); return; }
+      offHostTakeAnswer(code);
+    } else {
+      if (isHost) { offStatus('Ты ХОЗЯИН — вставь код-ОТВЕТ от друга, а не свой код.', '#ff8090'); return; }
+      offGuestAnswer(code);
+    }
   }
 
   function offCopy() {

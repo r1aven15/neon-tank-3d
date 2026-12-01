@@ -5,7 +5,7 @@
 Браузерная 3D-игра на Three.js: танковый выживач с волнами врагов, боссами, магазином и апгрейдами.
 
 **Играть:** https://r1aven15.github.io/neon-tank-3d/
-**Android APK:** [v5.6](https://github.com/r1aven15/neon-tank-3d/releases/download/v5.6/neon-tank-3d-v5.6.apk) · [всегда свежий с сайта](https://r1aven15.github.io/neon-tank-3d/neon-tank-3d.apk) · [все релизы](https://github.com/r1aven15/neon-tank-3d/releases)
+**Android APK:** [v5.7](https://github.com/r1aven15/neon-tank-3d/releases/download/v5.7/neon-tank-3d-v5.7.apk) · [всегда свежий с сайта](https://r1aven15.github.io/neon-tank-3d/neon-tank-3d.apk) · [все релизы](https://github.com/r1aven15/neon-tank-3d/releases)
 
 | Игра | APK |
 |---|---|
@@ -14,6 +14,13 @@
 > 💰 Как запустить и монетизировать: [MONETIZATION.md](MONETIZATION.md)
 
 > 🧠 Продолжаешь работу новым чатом? Смотри [HANDOFF.md](HANDOFF.md) — там весь контекст проекта, архитектура и команды.
+
+## v5.7 — офлайн-кооп стал устойчивым
+- 🛡 Ошибка «wrong state: stable» больше не появляется — вместо неё понятная подсказка
+- 🚫 Нельзя случайно сломать сессию, вставив свой же код
+- 📥 Кнопка «ВСТАВИТЬ» из буфера, ↺ «СБРОС» одним нажатием
+- 🏷 Подписи над полями: «ТВОЙ КОД» / «КОД ДРУГА»
+- ⏱ Подсказка, если 20 сек тишина
 
 ## v5.6 — панель КООП больше не обрезается
 - 📜 Панель КООП прокручивается (раньше на маленьких экранах нижние кнопки были недоступны)
