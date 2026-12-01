@@ -5,7 +5,7 @@
 Браузерная 3D-игра на Three.js: танковый выживач с волнами врагов, боссами, магазином и апгрейдами.
 
 **Играть:** https://r1aven15.github.io/neon-tank-3d/
-**Android APK:** [v5.7](https://github.com/r1aven15/neon-tank-3d/releases/download/v5.7/neon-tank-3d-v5.7.apk) · [всегда свежий с сайта](https://r1aven15.github.io/neon-tank-3d/neon-tank-3d.apk) · [все релизы](https://github.com/r1aven15/neon-tank-3d/releases)
+**Android APK:** [v5.8](https://github.com/r1aven15/neon-tank-3d/releases/download/v5.8/neon-tank-3d-v5.8.apk) · [всегда свежий с сайта](https://r1aven15.github.io/neon-tank-3d/neon-tank-3d.apk) · [все релизы](https://github.com/r1aven15/neon-tank-3d/releases)
 
 | Игра | APK |
 |---|---|
@@ -14,6 +14,12 @@
 > 💰 Как запустить и монетизировать: [MONETIZATION.md](MONETIZATION.md)
 
 > 🧠 Продолжаешь работу новым чатом? Смотри [HANDOFF.md](HANDOFF.md) — там весь контекст проекта, архитектура и команды.
+
+## v5.8 — новый режим «ТИР 60»
+- 🎯 60 секунд, мишени-кольца с лучом от земли
+- 💰 Обычная +100, золотая +300 и +3 сек, бомба −5 сек
+- 🔥 Комбо до ×4 за серию попаданий
+- 🏆 Рекорд сохраняется, монеты за очки (1 🪙 за 4 очка)
 
 ## v5.7 — офлайн-кооп стал устойчивым
 - 🛡 Ошибка «wrong state: stable» больше не появляется — вместо неё понятная подсказка
