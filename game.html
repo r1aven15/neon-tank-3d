@@ -668,6 +668,14 @@
     color: #000;
     box-shadow: 0 0 30px rgba(0,255,255,0.8);
   }
+  .locCard { position: relative; overflow: hidden; }
+  .locCard.locked { opacity: 0.55; filter: grayscale(0.8); border-color: #556; color: #9ab; }
+  .locCard.locked .locLock {
+    position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+    background: rgba(0,0,0,0.55); color: #ffd166; font-size: 11px; font-weight: 800;
+    letter-spacing: 0.3px; text-align: center; padding: 0 6px; line-height: 1.3;
+  }
+  .locCard .locLock:empty { display: none; }
   .locCard .locIcon { font-size: 32px; display: block; margin-bottom: 4px; }
   .locCard .locName { font-size: 12px; }
   /* звёзды за забег */
@@ -1145,14 +1153,27 @@
     <div class="locCard" data-loc="snow">
       <span class="locIcon">❄️</span>
       <span class="locName">SNOW</span>
+      <span class="locLock"></span>
     </div>
     <div class="locCard" data-loc="lava">
       <span class="locIcon">🌋</span>
       <span class="locName">LAVA CITY</span>
+      <span class="locLock"></span>
     </div>
     <div class="locCard" data-loc="space">
       <span class="locIcon">🚀</span>
       <span class="locName">ORBITAL STATION</span>
+      <span class="locLock"></span>
+    </div>
+    <div class="locCard" data-loc="toxic">
+      <span class="locIcon">☣️</span>
+      <span class="locName">TOXIC MARSH</span>
+      <span class="locLock"></span>
+    </div>
+    <div class="locCard" data-loc="city">
+      <span class="locIcon">🌆</span>
+      <span class="locName">NEON CITY</span>
+      <span class="locLock"></span>
     </div>
   </div>
   <div style="color:#0ff;font-size:12px;letter-spacing:2px;margin-bottom:6px">РЕЖИМ:</div>
@@ -1195,7 +1216,7 @@
   <div id="promoStatus" class="promoStatus"></div>
   <button class="primary" id="setResetBtn" style="margin-top:8px;border-color:#ff5a78;color:#ffd6dd;background:rgba(255,60,90,0.18);box-shadow:none">СБРОСИТЬ ПРОГРЕСС</button>
   <button class="primary" id="setBackBtn" style="margin-top:6px">← НАЗАД</button>
-  <div class="ver">NEON TANK 3D · v5.9</div>
+  <div class="ver">NEON TANK 3D · v6.0</div>
 </div>
 
 <div id="adOverlay" class="hidden">
@@ -1265,6 +1286,7 @@
     <button class="shopTab" data-tab="skins">SKINS</button>
     <button class="shopTab" data-tab="mods">MODS</button>
     <button class="shopTab" data-tab="boosts">БУСТЫ</button>
+    <button class="shopTab" data-tab="locs">🗺</button>
     <button class="shopTab" data-tab="diamond">💎</button>
   </div>
   <div id="skinPreviewWrap">
@@ -1304,6 +1326,7 @@
   <button class="primary diaBtn" id="reviveDiaBtn" style="margin-top:10px;display:none">💎 2 · ПРОДОЛЖИТЬ</button>
   <button class="primary" id="reviveBtn" style="margin-top:10px;display:none">▶ ПРОДОЛЖИТЬ · 60 🪙</button>
   <button class="primary adBtn" id="x2CoinsBtn" style="margin-top:10px;display:none">▶ ×2 МОНЕТЫ ЗА ЗАБЕГ</button>
+  <button class="primary adBtn" id="x3CoinsBtn" style="margin-top:8px;display:none">▶ ×3 МОНЕТЫ · ВОЛНА 5+</button>
   <button class="primary" id="continueBtn2" style="margin-top:20px">OPEN SHOP →</button>
 </div>
 
@@ -2136,6 +2159,28 @@ var LOCATIONS = {
     sunColor: 0xffbbaa,
     ambient: 0xff3300
   },
+  toxic: {
+    name: '☣️ TOXIC MARSH',
+    bg: 0x060f04, fog: 0x1d3a10, fogDensity: 0.0088,
+    groundColor: 0x24330f, groundGlow: 0.5,
+    gridColor: 0x9dff00, gridColor2: 0x2a4a00,
+    treeLeafColor: 0x3f6a12,
+    hazardType: null,
+    hemiSky: 0x88aa44, hemiGround: 0x111a00,
+    sunColor: 0xd8ff88,
+    ambient: 0x66ff00
+  },
+  city: {
+    name: '🌆 NEON CITY',
+    bg: 0x05030f, fog: 0x140a2c, fogDensity: 0.0066,
+    groundColor: 0x14141f, groundGlow: 0.5,
+    gridColor: 0xff00cc, gridColor2: 0x3a0a55,
+    treeLeafColor: 0x2a2a44,
+    hazardType: null,
+    hemiSky: 0x6a4aaa, hemiGround: 0x0a0a18,
+    sunColor: 0xffccff,
+    ambient: 0xff00aa
+  },
   space: {
     name: '🚀 ORBITAL STATION',
     bg: 0x04030c, fog: 0x0a0718, fogDensity: 0.0052,
@@ -2147,6 +2192,17 @@ var LOCATIONS = {
     sunColor: 0xd8d8ff,
     ambient: 0x8866ff
   }
+};
+
+// ========== ОТКРЫТИЕ ЛОКАЦИЙ ==========
+var LOC_UNLOCK = {
+  green:  { free: true },
+  desert: { free: true },
+  snow:   { days: 3,  dia: 4 },
+  lava:   { days: 7,  dia: 8 },
+  space:  { days: 12, dia: 14 },
+  toxic:  { days: 18, dia: 22 },
+  city:   { days: 25, dia: 30 }
 };
 
 // ========== ИГРА ==========
@@ -2210,7 +2266,9 @@ function initGame() {
     desert: { top: 0x2b0a2e, bot: 0xd2601e, sun: 0xffb347, sunY: 0.28, stars: 0.0 },
     snow:   { top: 0x050a20, bot: 0x7fb2e6, sun: 0xdff0ff, sunY: 0.42, stars: 0.55 },
     lava:   { top: 0x14020a, bot: 0x9a2400, sun: 0xff5522, sunY: 0.24, stars: 0.3 },
-    space:  { top: 0x01010a, bot: 0x120a2a, sun: 0x9b6bff, sunY: 0.12, stars: 1.0 }
+    space:  { top: 0x01010a, bot: 0x120a2a, sun: 0x9b6bff, sunY: 0.12, stars: 1.0 },
+    toxic:  { top: 0x020a02, bot: 0x3a5a10, sun: 0xccff44, sunY: 0.3, stars: 0.25 },
+    city:   { top: 0x02000a, bot: 0x2a0a4a, sun: 0xff44cc, sunY: 0.22, stars: 0.7 }
   };
   var skyMesh = null, skyUniforms = null;
 
@@ -2695,6 +2753,7 @@ function initGame() {
     cyl.position.y = 65;
     cyl.renderOrder = 1;   // небо-купол рисуется раньше и с depthWrite:false — панорама должна идти после него
     panoramaGroup.add(cyl);
+    themeProps.push({ type: 'spin', mesh: cyl, speed: 0.005 });
 
     backdrop.add(panoramaGroup);
   }
@@ -2758,20 +2817,28 @@ function initGame() {
 
   // ===== ДОМА =====
   var houses = [];
-  function buildHouse(x, z) {
+  function buildHouse(x, z, loc) {
     var house = new THREE.Group();
-    var wallMat = new THREE.MeshStandardMaterial({ color: 0x8b6a4a, roughness: 0.8 });
+    var wallCol = 0x8b6a4a, roofCol = 0x8b2020, winCol = 0xffcc44, winEmi = 0xffaa00;
+    if (loc === 'city') { wallCol = 0x1c1c28; roofCol = 0x2a1a3a; winCol = 0x00e5ff; winEmi = 0x00c8ff; }
+    else if (loc === 'toxic') { wallCol = 0x4a5226; roofCol = 0x33400f; winCol = 0xccff44; winEmi = 0x9dff00; }
+    else if (loc === 'snow') { wallCol = 0x9fb4c4; roofCol = 0x6a8098; }
+    var wallMat = new THREE.MeshStandardMaterial({ color: wallCol, roughness: 0.8 });
     var walls = new THREE.Mesh(new THREE.BoxGeometry(4, 3, 4), wallMat);
     walls.position.y = 1.5; walls.castShadow = true; walls.receiveShadow = true;
     house.add(walls);
-    var roofMat = new THREE.MeshStandardMaterial({ color: 0x8b2020, roughness: 0.7 });
+    var roofMat = new THREE.MeshStandardMaterial({
+      color: roofCol, roughness: 0.7,
+      emissive: loc === 'city' ? 0xff00cc : 0x000000,
+      emissiveIntensity: loc === 'city' ? 0.35 : 0
+    });
     var roof = new THREE.Mesh(new THREE.ConeGeometry(3.2, 2, 4), roofMat);
     roof.position.y = 4;
     roof.rotation.y = Math.PI / 4;
     roof.castShadow = true;
     house.add(roof);
     var windowMat = new THREE.MeshStandardMaterial({
-      color: 0xffcc44, emissive: 0xffaa00, emissiveIntensity: 1.2
+      color: winCol, emissive: winEmi, emissiveIntensity: 1.2
     });
     var win1 = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.8, 0.1), windowMat);
     win1.position.set(-1.2, 1.7, 2.01); house.add(win1);
@@ -3851,7 +3918,8 @@ function initGame() {
     busy: false,
     watched: 0,
     day: '', diaToday: 0, diaTs: 0, dailyDone: false,
-    x2Run: false
+    x2Run: false,
+    x3Run: false
   };
   var AD_DIA_MAX = 3;
   var AD_DIA_CD = 10 * 60 * 1000;
@@ -3896,6 +3964,19 @@ function initGame() {
   //   if (window.AndroidAds) { window.AndroidAds.showRewarded(kind); return; }
   function adShow(title, onReward) {
     if (AD.busy) return;
+    if (window.NTAds && typeof NTAds.showRewarded === 'function') {
+      AD.busy = true;
+      var wasP = (game.state === 'playing');
+      if (wasP) game.state = 'adpause';
+      try {
+        NTAds.showRewarded('game', function (ok) {
+          AD.busy = false;
+          if (wasP && game.state === 'adpause') { game.state = 'playing'; game.lastTime = 0; }
+          onReward(!!ok);
+        });
+      } catch (e) { AD.busy = false; onReward(false); }
+      return;
+    }
     var ov = document.getElementById('adOverlay');
     var tEl = document.getElementById('adTimer');
     var fill = document.getElementById('adBarFill');
@@ -4197,6 +4278,23 @@ function initGame() {
     });
   }
 
+  function x3RunCoins() {
+    if (AD.x3Run) return;
+    if (game.wave < 5) { showToast('🔒 ×3 доступен с 5-й волны'); return; }
+    adShow('×3 монеты за забег', function () {
+      AD.x3Run = true;
+      var extra = game.coins * 2;
+      game.coins += extra;
+      game.totalCoins += extra;
+      var fc = document.getElementById('finalCoins');
+      if (fc) fc.textContent = game.coins;
+      var b = document.getElementById('x3CoinsBtn');
+      if (b) b.style.display = 'none';
+      saveProgress();
+      showToast('🪙 ×3! +' + extra + ' монет');
+    });
+  }
+
   var MusicPlayer = (function () {
     var files = {
       green: 'music/green.mp3', snow: 'music/snow.mp3', desert: 'music/desert.mp3',
@@ -4351,11 +4449,16 @@ function initGame() {
     tintSky(loc);
     buildBackdrop(loc);
     buildPanorama(loc);
-    if (loc !== 'space') buildClouds(loc === 'lava' ? 0xff8855 : (loc === 'snow' ? 0xdfefff : 0xffffff), 8, 26, 52);
+    var cloudTint = 0xffffff;
+    if (loc === 'lava') cloudTint = 0xff8855;
+    else if (loc === 'snow') cloudTint = 0xdfefff;
+    else if (loc === 'toxic') cloudTint = 0xbaff66;
+    else if (loc === 'city') cloudTint = 0x9966ff;
+    if (loc !== 'space') buildClouds(cloudTint, 8, 26, 52);
     if (loc !== 'space') buildGrass(loc);
     resetTracks();
     // у каждой локации свой темп: спокойный снег → злой вулкан
-    var tempos = { green: 112, snow: 100, desert: 122, lava: 138 };
+    var tempos = { green: 112, snow: 100, desert: 122, lava: 138, toxic: 126, city: 132 };
     if (typeof AudioEngine !== 'undefined' && AudioEngine.setTempo) AudioEngine.setTempo(tempos[loc] || 112);
     if (typeof MusicPlayer !== 'undefined') MusicPlayer.play(loc);
     hemiLight.color.setHex(L.hemiSky);
@@ -4366,14 +4469,17 @@ function initGame() {
 
     clearTrees(); clearHouses(); clearRocks(); clearHazards(); clearMountains();
     if (loc !== 'space') {
-      buildHouse(-15, -12);
-      buildHouse(14, -14);
-      buildHouse(18, 9);
-      buildHouse(-19, 11);
-      buildHouse(-4, -19);
-      buildHouse(8, 17);
+      buildHouse(-15, -12, loc);
+      buildHouse(14, -14, loc);
+      buildHouse(18, 9, loc);
+      buildHouse(-19, 11, loc);
+      buildHouse(-4, -19, loc);
+      buildHouse(8, 17, loc);
+      if (loc === 'city') {
+        buildHouse(-28, -6, loc); buildHouse(26, -2, loc); buildHouse(-9, 24, loc); buildHouse(12, -26, loc);
+      }
     }
-    var treeCount = loc === 'lava' ? 12 : (loc === 'space' ? 0 : 20);
+    var treeCount = loc === 'lava' ? 12 : (loc === 'space' ? 0 : (loc === 'city' ? 0 : (loc === 'toxic' ? 16 : 20)));
     for (var ti = 0; ti < treeCount; ti++) {
       var tx = rand(-35, 35), tz = rand(-35, 35);
       if (Math.abs(tx + 15) < 5 && Math.abs(tz + 12) < 5) continue;
@@ -4388,6 +4494,23 @@ function initGame() {
       var mAng = (mI / 14) * Math.PI * 2 + rand(-0.18, 0.18);
       var mRad = rand(96, 126);
       buildMountain(Math.cos(mAng) * mRad, Math.sin(mAng) * mRad, loc);
+    }
+    // дальний хребет: тёмные силуэты в дымке — дают глубину
+    if (loc !== 'space' && loc !== 'city') {
+      var farGeos = [new THREE.ConeGeometry(24, 46, 7, 2), new THREE.ConeGeometry(30, 58, 6, 2), new THREE.ConeGeometry(19, 38, 8, 2)];
+      var farMat = new THREE.MeshStandardMaterial({
+        color: new THREE.Color(L.groundColor).multiplyScalar(0.45),
+        roughness: 1, flatShading: true
+      });
+      for (var fm = 0; fm < 14; fm++) {
+        var fa = (fm / 14) * Math.PI * 2 + rand(-0.16, 0.16);
+        var fr = rand(148, 198);
+        var fmesh = new THREE.Mesh(farGeos[fm % 3], farMat);
+        fmesh.position.set(Math.cos(fa) * fr, 0, Math.sin(fa) * fr);
+        fmesh.rotation.y = rand(0, 3);
+        fmesh.scale.setScalar(rand(0.85, 1.5));
+        backdrop.add(fmesh);
+      }
     }
     for (var oi = 0; oi < (loc === 'space' ? 0 : 26); oi++) {
       var oAng = rand(0, Math.PI * 2), oRad = rand(24, 82);
@@ -4740,6 +4863,21 @@ function initGame() {
     });
   }
 
+  function addShooter(color) {
+    var mat = new THREE.SpriteMaterial({
+      map: glowTex, color: color, blending: THREE.AdditiveBlending,
+      transparent: true, depthWrite: false, opacity: 0, fog: false
+    });
+    var sp = new THREE.Sprite(mat);
+    sp.scale.set(26, 1.3, 1);
+    sp.position.set(0, 90, -168);
+    backdrop.add(sp);
+    themeProps.push({
+      type: 'shoot', mesh: sp, mat: mat, t: rand(0, 9), wait: rand(2, 10),
+      dur: 1.05, started: false, x0: 0, y0: 0, x1: 0, y1: 0
+    });
+  }
+
   function addDrifter(color, size, radius, y, speed, opacity) {
     var sp = bgGlowSpr(color, size, opacity);
     var a = rand(0, Math.PI * 2);
@@ -4832,6 +4970,32 @@ function initGame() {
     var stars = new THREE.Points(starGeo, starMat);
     stars.renderOrder = -2;
     backdrop.add(stars);
+    themeProps.push({ type: 'spin', mesh: stars, speed: 0.016 });
+    for (var nb = 0; nb < 4; nb++) {
+      var neb = bgGlowSpr(nb % 2 ? 0x8f6bff : 0x2a6bff, 150 + nb * 30, 0.13);
+      neb.position.set(-120 + nb * 80, 26 + nb * 6, -190);
+      backdrop.add(neb);
+      themeProps.push({ type: 'flicker', mesh: neb, base: 1, phase: nb * 1.4, mat: true });
+    }
+    for (var sh = 0; sh < 3; sh++) addShooter(sh === 0 ? 0xffffff : (sh === 1 ? 0x9fd8ff : 0xffd0a0));
+
+    // второй слой крупных звёзд — вращается в обратную сторону (эффект параллакса)
+    var bigGeo = new THREE.BufferGeometry();
+    var bigCount = 420, bp = new Float32Array(bigCount * 3);
+    for (var bi = 0; bi < bigCount; bi++) {
+      var ba = rand(0, Math.PI * 2), be = Math.acos(rand(-0.15, 1)), br = 265 + rand(0, 40);
+      bp[bi * 3] = Math.sin(be) * Math.cos(ba) * br;
+      bp[bi * 3 + 1] = Math.cos(be) * br * 0.8 + 20;
+      bp[bi * 3 + 2] = Math.sin(be) * Math.sin(ba) * br;
+    }
+    bigGeo.setAttribute('position', new THREE.BufferAttribute(bp, 3));
+    var bigStars = new THREE.Points(bigGeo, new THREE.PointsMaterial({
+      color: 0xcfe4ff, size: 3.2, sizeAttenuation: false,
+      transparent: true, opacity: 0.55, fog: false, depthWrite: false
+    }));
+    bigStars.renderOrder = -2;
+    backdrop.add(bigStars);
+    themeProps.push({ type: 'spin', mesh: bigStars, speed: -0.011 });
 
     // Млечный путь — светящаяся лента через всё небо
     var mwMat = new THREE.MeshBasicMaterial({
@@ -4839,7 +5003,7 @@ function initGame() {
       blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false
     });
     var mw = new THREE.Mesh(new THREE.PlaneGeometry(700, 240), mwMat);
-    mw.position.set(0, 58, -205);
+    mw.position.set(0, 38, -205);
     mw.rotation.set(-0.22, 0.12, 0.42);
     mw.renderOrder = -1;
     backdrop.add(mw);
@@ -4847,7 +5011,7 @@ function initGame() {
     // планета-гигант с кольцом
     var planet = new THREE.Group();
     var pBody = new THREE.Mesh(
-      new THREE.SphereGeometry(26, 24, 16),
+      new THREE.SphereGeometry(26, 28, 20),
       new THREE.MeshBasicMaterial({ color: 0x3a2a6a, fog: false })
     );
     planet.add(pBody);
@@ -4863,9 +5027,11 @@ function initGame() {
     ring.rotation.x = Math.PI / 2.4;
     ring.scale.z = 1.9;
     planet.add(ring);
-    planet.position.set(-135, 62, -175);
+    planet.position.set(-16, 24, -176);
+    planet.scale.setScalar(1.15);
     backdrop.add(planet);
-    themeProps.push({ type: 'drift', mesh: planet, radius: 200, y: 62, speed: 0.006, bob: 0.15, phase: 2.1 });
+    themeProps.push({ type: 'spin', mesh: planet, speed: 0.06 });
+    themeProps.push({ type: 'drift', mesh: planet, radius: 190, y: 26, speed: 0.005, bob: 0.1, phase: 4.5 });
 
     // корабли, летающие вокруг станции
     var shipHull = new THREE.BoxGeometry(1.6, 0.6, 3.4);
@@ -4998,12 +5164,68 @@ function initGame() {
     for (var e = 0; e < 18; e++) addRiser(0xff7722, 0.5, 44 + (e % 5) * 5, 0.5, 16, 1.3 + (e % 3) * 0.6, 0.6);
   }
 
+  function buildToxic(accent) {
+    // кислотные лужи
+    for (var p = 0; p < 6; p++) {
+      var pa = rand(0, 6.28), pr2 = rand(30, 56);
+      var pool = bgGlowSpr(0x9dff00, 7, 0.5);
+      pool.position.set(Math.cos(pa) * pr2, 0.06, Math.sin(pa) * pr2);
+      backdrop.add(enableGlow(pool));
+      themeProps.push({ type: 'flicker', mesh: pool, base: 7, phase: p * 1.3, mat: false });
+    }
+    // пузыри поднимаются
+    for (var b = 0; b < 16; b++) addRiser(0xaaff33, 0.45, 30 + (b % 5) * 6, 0.4, 14, 1.1 + (b % 3) * 0.5, 0.5);
+    // ядовитый туман
+    for (var f = 0; f < 10; f++) addDrifter(0x66cc22, 0.85, 34 + (f % 4) * 7, 1.2 + (f % 3) * 1.2, 0.05, 0.4);
+  }
+
+  function buildCity(accent) {
+    // летающие машины
+    for (var c = 0; c < 10; c++) {
+      var cc = (c % 2) ? 0xff2ad0 : 0x2af0ff;
+      var car = new THREE.Mesh(
+        new THREE.BoxGeometry(3.4, 0.55, 1.3),
+        new THREE.MeshBasicMaterial({ color: cc, fog: false })
+      );
+      backdrop.add(car);
+      var gl = bgGlowSpr(cc, 3.4, 0.5);
+      car.add(gl);
+      themeProps.push({
+        type: 'drift', mesh: car, radius: 52 + (c % 4) * 13, y: 13 + (c % 3) * 6,
+        speed: 0.07 + (c % 3) * 0.035, phase: c * 0.7, bob: 0.2
+      });
+    }
+    // неоновые вывески
+    for (var s2 = 0; s2 < 8; s2++) {
+      var sa = rand(0, 6.28), sr = rand(32, 62);
+      var sign = new THREE.Mesh(
+        new THREE.BoxGeometry(0.5, 9, 4.5),
+        new THREE.MeshBasicMaterial({
+          color: (s2 % 2) ? 0xff00cc : 0x00e5ff, fog: false,
+          transparent: true, opacity: 0.85
+        })
+      );
+      sign.position.set(Math.cos(sa) * sr, 4.5, Math.sin(sa) * sr);
+      sign.lookAt(0, 4.5, 0);
+      backdrop.add(enableGlow(sign));
+      themeProps.push({ type: 'flicker', mesh: sign, base: 1, phase: s2 * 1.1, mat: true });
+    }
+    for (var r3 = 0; r3 < 10; r3++) addRiser(0xff44cc, 0.4, 34 + (r3 % 4) * 7, 0.5, 12, 0.9, 0.42);
+  }
+
+  function buildGreenLife(accent) {
+    for (var f = 0; f < 18; f++) addDrifter(0x66ffaa, 0.42, 24 + (f % 6) * 6, 1.2 + (f % 4) * 1.1, 0.05 + (f % 3) * 0.02, 0.55);
+    for (var d = 0; d < 7; d++) addDrifter(0x2aff88, 0.7, 42 + (d % 4) * 8, 2 + (d % 3) * 1.6, 0.035, 0.3);
+  }
+
   function buildThemeExtras(loc, accent) {
     if (loc === 'space') buildSpace(accent);
     else if (loc === 'desert') buildDesert(accent);
     else if (loc === 'snow') buildSnow(accent);
     else if (loc === 'lava') buildLava(accent);
-    // green: высотки убраны — фон рисует панорама (экономия ресурсов телефона)
+    else if (loc === 'toxic') buildToxic(accent);
+    else if (loc === 'city') buildCity(accent);
+    else buildGreenLife(accent);
   }
 
   function updateThemeProps(t, dt) {
@@ -5023,6 +5245,24 @@ function initGame() {
         var fl = 0.72 + 0.28 * Math.sin(t * 5.2 + pr.phase) * Math.sin(t * 2.1 + pr.phase * 1.7);
         if (pr.mat) pr.mesh.material.opacity = 0.3 + 0.35 * fl;
         else pr.mesh.scale.setScalar(pr.base * (0.85 + 0.3 * fl));
+      } else if (pr.type === 'spin') {
+        pr.mesh.rotation.y += pr.speed * dt;
+      } else if (pr.type === 'shoot') {
+        pr.t += dt;
+        if (!pr.started && pr.t >= pr.wait) {
+          pr.started = true; pr.t = 0;
+          pr.x0 = rand(-150, 150); pr.y0 = rand(55, 95);
+          pr.x1 = pr.x0 + rand(-90, 90); pr.y1 = pr.y0 - rand(28, 48);
+        }
+        if (pr.started) {
+          var sk = pr.t / pr.dur;
+          if (sk >= 1) { pr.started = false; pr.t = 0; pr.wait = rand(4, 11); pr.mat.opacity = 0; }
+          else {
+            pr.mesh.position.set(pr.x0 + (pr.x1 - pr.x0) * sk, pr.y0 + (pr.y1 - pr.y0) * sk, -168 + Math.sin(sk * 3) * 5);
+            pr.mat.opacity = Math.sin(sk * Math.PI) * 0.95;
+            pr.mesh.scale.set(26 * (1 - sk * 0.35), 1.3, 1);
+          }
+        }
       } else if (pr.type === 'aurora') {
         var aa = pr.phase + t * pr.speed;
         pr.mesh.position.x = Math.cos(aa) * 70;
@@ -5099,11 +5339,37 @@ function initGame() {
   tank.add(tankBody);
 
   // Купол щита (виден при подборе бонуса shield)
+  function makeHexShieldTexture() {
+    var c = document.createElement('canvas'); c.width = c.height = 256;
+    var g = c.getContext('2d');
+    g.clearRect(0, 0, 256, 256);
+    g.strokeStyle = 'rgba(160,240,255,0.95)';
+    g.lineWidth = 2.5;
+    var R = 18;
+    for (var row = -1; row < 12; row++) {
+      for (var col = -1; col < 9; col++) {
+        var cx = col * R * 1.72 + (row % 2 ? R * 0.86 : 0);
+        var cy = row * R * 1.5;
+        g.beginPath();
+        for (var k = 0; k < 6; k++) {
+          var a = Math.PI / 3 * k + Math.PI / 6;
+          var px = cx + Math.cos(a) * R, py = cy + Math.sin(a) * R;
+          if (k === 0) g.moveTo(px, py); else g.lineTo(px, py);
+        }
+        g.closePath();
+        g.stroke();
+      }
+    }
+    var tex = new THREE.CanvasTexture(c);
+    tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+    tex.repeat.set(3, 2);
+    return tex;
+  }
   var shieldMesh = new THREE.Mesh(
-    new THREE.SphereGeometry(2.7, 18, 12),
+    new THREE.SphereGeometry(2.7, 24, 16),
     new THREE.MeshBasicMaterial({
-      color: 0x00aaff, transparent: true, opacity: 0.16,
-      side: THREE.DoubleSide, depthWrite: false
+      map: makeHexShieldTexture(), color: 0x35ddff, transparent: true, opacity: 0.28,
+      side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending
     })
   );
   shieldMesh.position.y = 1.3;
@@ -6705,7 +6971,11 @@ function initGame() {
     dmgBoostTime: 0, rateBoostTime: 0, tempWeapon: null,
     adminMode: false, redeemedCodes: [],
     skinLv: {},
-    diff: 'normal'
+    diff: 'normal',
+    unlockedLocs: ['green', 'desert'],
+    daysStreak: 0,
+    lastDay: '',
+    eliteNext: 5
   };
 
   try {
@@ -6742,6 +7012,10 @@ function initGame() {
       if (p.redeemedCodes) game.redeemedCodes = p.redeemedCodes;
       if (p.skinLv) game.skinLv = p.skinLv;
       if (p.diff && DIFFICULTY[p.diff]) game.diff = p.diff;
+      if (p.unlockedLocs) game.unlockedLocs = p.unlockedLocs;
+      if (typeof p.daysStreak === 'number') game.daysStreak = p.daysStreak;
+      if (p.lastDay) game.lastDay = p.lastDay;
+      if (typeof p.eliteNext === 'number') game.eliteNext = p.eliteNext;
       if (p.adminMode) game.adminMode = true;
       if (game.ownedWeaponSkins.indexOf('steel') < 0) game.ownedWeaponSkins.push('steel');
       if (p.skin) game.skin = p.skin;
@@ -6782,7 +7056,11 @@ function initGame() {
         adminMode: game.adminMode,
         redeemedCodes: game.redeemedCodes,
         skinLv: game.skinLv,
-        diff: game.diff
+        diff: game.diff,
+        unlockedLocs: game.unlockedLocs,
+        daysStreak: game.daysStreak,
+        lastDay: game.lastDay,
+        eliteNext: game.eliteNext
       }));
     } catch(e) {}
     if (typeof updateMenuWallet === 'function') updateMenuWallet();
@@ -7111,6 +7389,92 @@ function initGame() {
       type: 'ring', mesh: mesh, mat: mat, geo: geo,
       life: life || 0.55, maxLife: life || 0.55, size: radius
     });
+  }
+
+  // ===== Амбиентные ауры косметических скинов =====
+  var AMBIENT_SKINS = {
+    toxic:      { color: 0x88ff00, kind: 'fog',   n: 7 },
+    toxicwave:  { color: 0xccff00, kind: 'fog',   n: 7 },
+    acid:       { color: 0x9dff00, kind: 'fog',   n: 8 },
+    matrix:     { color: 0x00ff44, kind: 'fog',   n: 6 },
+    aurora:     { color: 0x66ffcc, kind: 'fog',   n: 6 },
+    aquawave:   { color: 0x00ffe1, kind: 'fog',   n: 5 },
+    frost:      { color: 0xa8ecff, kind: 'ice',   n: 6 },
+    crystal:    { color: 0x66eeff, kind: 'ice',   n: 6 },
+    arctic:     { color: 0xd6f2ff, kind: 'ice',   n: 5 },
+    bubble:     { color: 0x88ddff, kind: 'ice',   n: 5 },
+    ghostfire:  { color: 0x8a4dff, kind: 'ember', n: 6 },
+    lavaflow:   { color: 0xff5500, kind: 'ember', n: 7 },
+    plasmaflow: { color: 0xff44ff, kind: 'ember', n: 6 },
+    cyberwave:  { color: 0xff00cc, kind: 'ember', n: 5 },
+    starfield:  { color: 0xbfd8ff, kind: 'ember', n: 5 },
+    heartbeat:  { color: 0xff2255, kind: 'pulse', n: 3 },
+    rainbow:    { color: 0xff66ff, kind: 'pulse', n: 3 },
+    ghost:      { color: 0x9fd8ff, kind: 'fog',   n: 4 },
+    hologram:   { color: 0x66ffe0, kind: 'fog',   n: 4 }
+  };
+  var ambFx = null;
+
+  function clearAmbFx() {
+    if (!ambFx) return;
+    scene.remove(ambFx.group);
+    ambFx.items.forEach(function (it) { it.mat.dispose(); });
+    ambFx = null;
+  }
+
+  function ensureAmbFx(key) {
+    var cfg = AMBIENT_SKINS[key];
+    if (!cfg) { clearAmbFx(); return null; }
+    if (ambFx && ambFx.skin === key) return ambFx;
+    clearAmbFx();
+    var g = new THREE.Group();
+    var items = [];
+    for (var i = 0; i < cfg.n; i++) {
+      var mat = new THREE.SpriteMaterial({
+        map: glowTex, color: cfg.color, blending: THREE.AdditiveBlending,
+        transparent: true, depthWrite: false, opacity: 0.7
+      });
+      var sp = new THREE.Sprite(mat);
+      sp.scale.setScalar(rand(0.55, 1.15));
+      g.add(sp);
+      items.push({
+        spr: sp, mat: mat, ang: rand(0, 6.28), rad: rand(2.1, 3.6),
+        spd: rand(0.45, 1.15), ph: rand(0, 6.28), sz: sp.scale.x
+      });
+    }
+    scene.add(g);
+    ambFx = { group: g, items: items, skin: key, kind: cfg.kind, t: 0 };
+    return ambFx;
+  }
+
+  function updateSkinAmbient(dt) {
+    if (NET_ROLE === 'client') return;
+    var fx = ensureAmbFx(game.skin);
+    if (!fx) return;
+    fx.t += dt;
+    fx.group.position.set(tank.position.x, 0, tank.position.z);
+    for (var i = 0; i < fx.items.length; i++) {
+      var it = fx.items[i];
+      it.ang += it.spd * dt;
+      var x = Math.cos(it.ang) * it.rad;
+      var z = Math.sin(it.ang) * it.rad;
+      var y;
+      if (fx.kind === 'ember') {
+        y = 0.25 + ((fx.t * 0.9 + it.ph) % 2.6);
+        it.mat.opacity = 0.55 * (1 - y / 2.9);
+      } else if (fx.kind === 'ice') {
+        y = 0.35 + Math.abs(Math.sin(fx.t * 1.4 + it.ph)) * 1.1;
+        it.mat.opacity = 0.55 + 0.3 * Math.sin(fx.t * 3 + it.ph);
+      } else if (fx.kind === 'pulse') {
+        y = 1.0 + Math.sin(fx.t * 2 + it.ph) * 0.35;
+        it.mat.opacity = 0.4 + 0.4 * Math.abs(Math.sin(fx.t * 1.6 + it.ph));
+      } else {
+        y = 0.55 + Math.sin(fx.t * 0.9 + it.ph) * 0.5;
+        it.mat.opacity = 0.45 + 0.25 * Math.sin(fx.t * 2.2 + it.ph);
+      }
+      it.spr.position.set(x, y, z);
+      it.spr.scale.setScalar(it.sz * (0.85 + 0.2 * Math.sin(fx.t * 3 + it.ph)));
+    }
   }
 
   // ===== Лавовая аура (постоянное кольцо под танком) =====
@@ -7609,6 +7973,45 @@ function initGame() {
             saveProgress(); renderShop();
           });
         }
+        shopGrid.appendChild(div);
+      });
+      return;
+    }
+
+    if (currentTab === 'locs') {
+      Object.keys(LOCATIONS).forEach(function(k) {
+        var L = LOCATIONS[k];
+        var u = LOC_UNLOCK[k] || {};
+        var un = isLocUnlocked(k);
+        var price = u.dia || 0;
+        var canBuy = !un && price > 0 && game.diamonds >= price;
+        var div = document.createElement('div');
+        div.className = 'upgrade' + (un ? '' : (canBuy ? '' : ' locked'));
+        div.innerHTML =
+          '<div class="icon">' + (L.name.split(' ')[0] || '🗺') + '</div>' +
+          '<div class="info">' +
+            '<div class="name">' + L.name.replace(/^\S+\s/, '') + '</div>' +
+            '<div class="desc">' + (un ? 'Открыта · тап = выбрать' : ('Открыть: ' + (u.days ? u.days + ' дн. подряд' : '') + (u.days && price ? ' или ' : '') + (price ? price + ' 💎' : ''))) + '</div>' +
+            '<div class="level">' + (un ? (game.currentLoc === k ? 'ВЫБРАНА' : 'ДОСТУПНА') : 'ЗАКРЫТА') + '</div>' +
+          '</div>' +
+          '<div class="cost">' + (un ? '✓' : (price ? '💎 ' + price : '🔒')) + '</div>';
+        div.addEventListener('click', function(e) {
+          e.stopPropagation();
+          if (un) {
+            game.currentLoc = k;
+            saveProgress();
+            buildLocation(k);
+            showToast('🗺 ' + L.name);
+            renderShop();
+          } else if (canBuy) {
+            game.diamonds -= price;
+            unlockLoc(k);
+            saveProgress();
+            renderShop();
+          } else {
+            tryUnlockLoc(k);
+          }
+        });
         shopGrid.appendChild(div);
       });
       return;
@@ -8136,17 +8539,93 @@ function initGame() {
     });
   });
 
-  // Выбор локации на стартовом экране
+  // ===== ЛОКАЦИИ: открытие и выбор =====
+  function isLocUnlocked(k) { return game.unlockedLocs.indexOf(k) >= 0; }
+
+  function locReqText(k) {
+    var u = LOC_UNLOCK[k];
+    if (!u || u.free) return '';
+    var parts = [];
+    if (u.days) parts.push(u.days + ' дн. подряд');
+    if (u.dia) parts.push(u.dia + ' 💎');
+    return parts.join(' / ');
+  }
+
+  function renderLocCards() {
+    document.querySelectorAll('.locCard').forEach(function(card) {
+      var k = card.getAttribute('data-loc');
+      var un = isLocUnlocked(k);
+      card.classList.toggle('locked', !un);
+      var badge = card.querySelector('.locLock');
+      if (badge) badge.textContent = un ? '' : ('🔒 ' + locReqText(k));
+    });
+  }
+
+  function unlockLoc(k, silent) {
+    if (isLocUnlocked(k)) return;
+    game.unlockedLocs.push(k);
+    saveProgress();
+    renderLocCards();
+    if (!silent) {
+      showToast('✅ ЛОКАЦИЯ ОТКРЫТА: ' + (LOCATIONS[k] ? LOCATIONS[k].name : k));
+      try { AudioEngine.chestPick(); } catch (e) {}
+    }
+  }
+
+  function tryUnlockLoc(k) {
+    var u = LOC_UNLOCK[k];
+    if (!u) return;
+    if (u.dia && game.diamonds >= u.dia) {
+      game.diamonds -= u.dia;
+      unlockLoc(k);
+      saveProgress();
+      if (typeof updateMenuWallet === 'function') updateMenuWallet();
+    } else if (u.dia) {
+      showToast('🔒 НУЖНО ' + u.dia + ' 💎 (у тебя ' + game.diamonds + ') · или ' + u.days + ' дн. подряд');
+      try { AudioEngine.damage(); } catch (e) {}
+    } else {
+      showToast('🔒 ' + locReqText(k));
+    }
+  }
+
   var locCards = document.querySelectorAll('.locCard');
   locCards.forEach(function(card) {
     card.addEventListener('click', function(e) {
       e.preventDefault();
+      var key = card.getAttribute('data-loc');
+      if (!isLocUnlocked(key)) { tryUnlockLoc(key); return; }
       locCards.forEach(function(c) { c.classList.remove('active'); });
       card.classList.add('active');
-      game.currentLoc = card.getAttribute('data-loc');
-      buildLocation(game.currentLoc);
+      game.currentLoc = key;
+      buildLocation(key);
+      saveProgress();
     });
   });
+
+  // ===== ЕЖЕДНЕВНАЯ СЕРИЯ =====
+  function checkDaily() {
+    var d = new Date();
+    var key = d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate();
+    if (game.lastDay === key) { renderLocCards(); return; }
+    var y = new Date(Date.now() - 86400000);
+    var ykey = y.getFullYear() + '-' + (y.getMonth() + 1) + '-' + y.getDate();
+    game.daysStreak = (game.lastDay === ykey) ? (game.daysStreak || 0) + 1 : 1;
+    game.lastDay = key;
+    var rew = 40 + Math.min(game.daysStreak, 10) * 12;
+    game.totalCoins += rew;
+    var dia = (game.daysStreak % 7 === 0) ? 3 : 0;
+    game.diamonds += dia;
+    Object.keys(LOC_UNLOCK).forEach(function(k) {
+      var u = LOC_UNLOCK[k];
+      if (u && u.days && game.daysStreak >= u.days && !isLocUnlocked(k)) unlockLoc(k, true);
+    });
+    saveProgress();
+    renderLocCards();
+    setTimeout(function() {
+      showToast('🔥 ДЕНЬ ' + game.daysStreak + ' ПОДРЯД · +' + rew + ' 🪙' + (dia ? ' · +' + dia + ' 💎' : ''));
+    }, 1400);
+  }
+  checkDaily();
 
   function setMode(m) {
     game.mode = m;
@@ -8837,6 +9316,8 @@ function initGame() {
     clearTargets();
     var score = Math.round(RANGE.score);
     var coins = Math.floor(score / 4);
+    var diaReward = score >= 4000 ? 2 : (score >= 2000 ? 1 : 0);
+    if (diaReward) game.diamonds += diaReward;
     game.totalCoins += coins;
     game.coins += coins;
     var isRec = score > RANGE.best;
@@ -8863,7 +9344,7 @@ function initGame() {
     document.getElementById('rangeScore').textContent = score;
     document.getElementById('rangeHits').textContent = RANGE.hits;
     document.getElementById('rangeCombo').textContent = '×' + rangeMulOf(RANGE.maxCombo).toFixed(2).replace('.00', '');
-    document.getElementById('rangeCoins').textContent = '+' + coins + ' 🪙';
+    document.getElementById('rangeCoins').textContent = '+' + coins + ' 🪙' + (diaReward ? ' · +' + diaReward + ' 💎' : '');
     document.getElementById('rangeBest').textContent = RANGE.best;
     document.getElementById('rangeRecord').classList.toggle('hidden', !isRec);
     document.getElementById('rangeScreen').classList.remove('hidden');
@@ -8899,6 +9380,7 @@ function initGame() {
     });
     effects.length = 0;
     clearAuraFx();
+    clearAmbFx();
     if (boss) { scene.remove(boss.mesh); boss = null; }
     bossBar.classList.remove('active');
 
@@ -8940,6 +9422,7 @@ function initGame() {
     game.raceTime = 0; game.raceCoins = 0; game.raceDone = false; game.raceStage = 1;
     game.reviveUsed = false;
     AD.x2Run = false;
+    AD.x3Run = false;
     game.chapter = 1;
     if (raceBarEl) {
       raceBarEl.style.display = (game.mode === 'race') ? 'block' : 'none';
@@ -9164,6 +9647,8 @@ function initGame() {
     }
     var x2b = document.getElementById('x2CoinsBtn');
     if (x2b) x2b.style.display = (!AD.x2Run && game.coins > 0) ? 'block' : 'none';
+    var x3b = document.getElementById('x3CoinsBtn');
+    if (x3b) x3b.style.display = (!AD.x3Run && game.coins > 0 && game.wave >= 5) ? 'block' : 'none';
     if (raceBarEl) raceBarEl.style.display = 'none';
     removePets();
     document.getElementById('finalScore').textContent = finalScore;
@@ -9173,6 +9658,7 @@ function initGame() {
     recordTagEl.style.display = (isRecord && game.score > 0) ? 'block' : 'none';
 
     clearAuraFx();
+    clearAmbFx();
     deathEl.classList.remove('hidden');
     pauseBtnEl.classList.remove('show');
     joystick.style.display = 'none';
@@ -9332,6 +9818,7 @@ function initGame() {
   bindClick(document.getElementById('reviveAdBtn'), reviveForAd);
   bindClick(document.getElementById('reviveDiaBtn'), reviveForDiamonds);
   bindClick(document.getElementById('x2CoinsBtn'), x2RunCoins);
+  bindClick(document.getElementById('x3CoinsBtn'), x3RunCoins);
 
   // ===== НАСТРОЙКИ =====
   bindClick(document.getElementById('setMusicBtn'), function () {
@@ -9567,6 +10054,10 @@ function initGame() {
         var rp2 = 1 - ef.life / ef.maxLife;
         ef.mesh.scale.setScalar(0.2 + rp2 * ef.size);
         ef.mat.opacity = 0.9 * (1 - rp2) * (1 - rp2);
+      } else if (ef.type === 'trail') {
+        var tp2 = 1 - ef.life / ef.maxLife;
+        ef.mesh.scale.setScalar(0.75 + tp2 * 1.5);
+        ef.mat.opacity = 0.5 * (1 - tp2);
       } else if (ef.type === 'ember') {
         ef.mesh.position.y += ef.speed * dt;
         ef.mesh.position.x += Math.sin(ef.life * 6 + ef.sway) * 0.4 * dt;
@@ -9772,6 +10263,7 @@ function initGame() {
     if (game.dmgBoostTime > 0) game.dmgBoostTime -= dt;
     if (game.rateBoostTime > 0) game.rateBoostTime -= dt;
     updateSkinPerk(dt);
+    updateSkinAmbient(dt);
     var baseFireDelay = (0.35 - game.upgrades.fireRate * 0.05) / skinMul().rate;
     if (game.rapidFire > 0) baseFireDelay *= 0.4;
     if (game.weapon === 'rocket') baseFireDelay = 0.8;
@@ -9982,6 +10474,21 @@ function initGame() {
       r.mesh.lookAt(r.mesh.position.clone().add(r.dir));
       r.mesh.rotateX(Math.PI/2);
 
+      // дымный след
+      r.trailT = (r.trailT || 0) - dt;
+      if (r.trailT <= 0 && effects.length < MAX_EFFECTS - 4) {
+        r.trailT = 0.035;
+        var tm = new THREE.SpriteMaterial({
+          map: glowTex, color: 0xffb066, blending: THREE.AdditiveBlending,
+          transparent: true, depthWrite: false, opacity: 0.55
+        });
+        var ts = new THREE.Sprite(tm);
+        ts.position.copy(r.mesh.position);
+        ts.scale.setScalar(0.75);
+        scene.add(enableGlow(ts));
+        effects.push({ type: 'trail', mesh: ts, mat: tm, life: 0.42, maxLife: 0.42, speed: 0.9 });
+      }
+
       // Хит
       var rhit = false;
       for (var reni = 0; reni < enemies.length; reni++) {
@@ -9989,6 +10496,7 @@ function initGame() {
         if (r.mesh.position.distanceTo(ren.mesh.position) < 1.8) {
           ren.hp -= r.damage * dmgMulK();
           spawnExplosion(r.mesh.position.clone(), 0xff6600, 2);
+          spawnRingFx(r.mesh.position.x, r.mesh.position.z, 0xffaa33, 3.4, 0.4);
           rhit = true;
           if (ren.hp <= 0) enemyKilled(ren, reni);
           break;
@@ -10011,7 +10519,10 @@ function initGame() {
         spawnExplosion(r.mesh.position.clone(), 0xff6600, 3);
         rhit = true;
       }
-      if (rhit) AudioEngine.explosion();
+      if (rhit) {
+        spawnRingFx(r.mesh.position.x, r.mesh.position.z, 0xffaa33, 3.6, 0.42);
+        AudioEngine.explosion();
+      }
       if (rhit || r.life <= 0) {
         scene.remove(r.mesh);
         disposeObject(r.mesh);
@@ -10252,14 +10763,21 @@ function initGame() {
     if (game.waveTimer >= waveLen) {
       game.waveTimer = 0;
       game.wave++;
+      var elite = (game.wave % 5 === 0);
       var burst = Math.min(10, 2 + Math.floor(game.wave / 2));
+      if (elite) burst = Math.min(18, burst * 2);
       for (var wv = 0; wv < burst; wv++) spawnEnemy();
       AudioEngine.wave();
       // премия за пережитую волну — растёт, чтобы хватало на апгрейды
       var waveBonus = Math.round((15 + game.wave * 8) * D().coins);
+      if (elite) waveBonus *= 3;
       game.coins += waveBonus;
       game.score += 200 * game.wave;
-      showToast('🌊 ВОЛНА ' + game.wave + ' · +' + waveBonus + ' 🪙');
+      var diaGain = 0;
+      if (elite) diaGain += 1;
+      if (game.wave % 10 === 0) diaGain += 2;
+      if (diaGain) game.diamonds += diaGain;
+      showToast((elite ? '⚡ ЭЛИТНАЯ ВОЛНА ' : '🌊 ВОЛНА ') + game.wave + ' · +' + waveBonus + ' 🪙' + (diaGain ? ' · +' + diaGain + ' 💎' : ''));
       if (game.wave % 2 === 0 && game.mode !== 'race') spawnMiniBoss();
       if (game.wave % D().bossEvery === 0 && game.mode !== 'race' && !boss) spawnBoss();
       if (game.wave % 3 === 0) {
