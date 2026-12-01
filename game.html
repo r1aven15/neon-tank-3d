@@ -689,23 +689,37 @@
   #modeRow { display: flex; gap: 10px; margin: 4px 0 14px; }
   #coopBtn { margin-top: 10px; width: 100%; max-width: 340px; }
   #coopPanel {
-    position: fixed; inset: 0; z-index: 300; display: flex; align-items: center; justify-content: center;
-    background: rgba(0, 6, 14, 0.86); backdrop-filter: blur(6px); padding: 16px;
+    position: fixed; inset: 0; z-index: 300; display: flex; align-items: flex-start; justify-content: center;
+    background: rgba(0, 6, 14, 0.86); backdrop-filter: blur(6px); padding: 10px;
+    overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain;
   }
   #coopPanel.hidden { display: none; }
-  #offToggle {
-    width: 100%; margin: 4px 0 8px; padding: 9px; border-radius: 10px; cursor: pointer;
-    border: 1px dashed rgba(255,200,80,0.55); background: rgba(255,190,60,0.10);
-    color: #ffd166; font-weight: 800; font-size: 11px; letter-spacing: 0.8px; font-family: inherit;
+  .coopBox {
+    margin: auto;
+    max-height: calc(100vh - 20px); max-height: calc(100dvh - 20px);
+    overflow-y: auto; -webkit-overflow-scrolling: touch;
+    overscroll-behavior: contain; touch-action: pan-y;
   }
-  #offBody.hidden { display: none; }
+  .coopTabs { display: flex; gap: 8px; margin: 2px 0 10px; }
+  .coopTab {
+    flex: 1; padding: 10px 6px; border-radius: 10px; cursor: pointer; font-family: inherit;
+    border: 1px solid rgba(0,255,220,0.3); background: rgba(0,30,40,0.7);
+    color: #7fd8e8; font-weight: 800; font-size: 12px; letter-spacing: 1px;
+  }
+  .coopTab.active {
+    background: linear-gradient(135deg, #00e5ff, #00a2c7); color: #001218;
+    border-color: #6ff5ff; box-shadow: 0 0 14px rgba(0,229,255,0.5);
+  }
+  .coopDesc { font-size: 11px; line-height: 1.4; color: #9dc4d4; margin: 0 0 8px; }
+  #coopOffline.hidden, #coopOnline.hidden { display: none; }
+
   .offHint { font-size: 10.5px; line-height: 1.4; color: #86a6b8; margin: 2px 0 8px; }
-  #offBody button {
+  #coopOffline button {
     width: 100%; margin: 5px 0; padding: 9px; border-radius: 9px; cursor: pointer;
     border: 1px solid rgba(0,255,220,0.4); background: rgba(0,255,220,0.10);
     color: #b8f4ff; font-weight: 800; font-size: 11px; letter-spacing: 0.6px; font-family: inherit;
   }
-  #offBody textarea {
+  #coopOffline textarea {
     width: 100%; margin-top: 5px; padding: 8px; border-radius: 8px; box-sizing: border-box;
     border: 1px solid rgba(0,255,220,0.3); background: rgba(0,20,30,0.85);
     color: #cfefff; font-family: monospace; font-size: 10px; line-height: 1.3;
@@ -1142,7 +1156,7 @@
   <div id="promoStatus" class="promoStatus"></div>
   <button class="primary" id="setResetBtn" style="margin-top:8px;border-color:#ff5a78;color:#ffd6dd;background:rgba(255,60,90,0.18);box-shadow:none">СБРОСИТЬ ПРОГРЕСС</button>
   <button class="primary" id="setBackBtn" style="margin-top:6px">← НАЗАД</button>
-  <div class="ver">NEON TANK 3D · v5.5</div>
+  <div class="ver">NEON TANK 3D · v5.6</div>
 </div>
 
 <div id="adOverlay" class="hidden">
@@ -1158,32 +1172,41 @@
 <div id="coopPanel" class="hidden">
   <div class="coopBox">
     <h3>🤝 КООП</h3>
-    <p>Один создаёт комнату и получает код, второй вводит его. Оба играют в одной локации, враги общие.</p>
-    <div id="coopDiag">Проверяю сервер...</div>
-    <p id="coopHint">Нужен интернет у обоих. Один Wi-Fi без интернета не поможет — связь идёт через сервер в сети. Не подключается? Включите VPN на обоих телефонах.</p>
-    <div id="coopCode"></div>
-    <div id="coopStatus"></div>
-    <button id="coopHostBtn">СОЗДАТЬ КОМНАТУ</button>
-    <input id="coopInput" maxlength="4" placeholder="КОД" autocomplete="off">
-    <button id="coopJoinBtn">ВОЙТИ ПО КОДУ</button>
-    <button id="offToggle">📴 ОФЛАЙН · ЛОКАЛЬНЫЙ WI-FI</button>
-    <div id="offBody" class="hidden">
-      <p class="offHint">Без сервера и интернета: оба телефона в одной Wi-Fi сети. Хозяин копирует код, друг вставляет его и присылает ответ обратно.</p>
-      <button id="offHostBtn">1. Я ХОЗЯИН — создать код</button>
+    <div class="coopTabs">
+      <button class="coopTab active" data-mode="online">🌐 ОНЛАЙН</button>
+      <button class="coopTab" data-mode="offline">📴 ОФЛАЙН</button>
+    </div>
+
+    <div id="coopOnline">
+      <p class="coopDesc">Один создаёт комнату и получает код, второй вводит его.</p>
+      <div id="coopDiag">Проверяю сервер...</div>
+      <p id="coopHint">Нужен интернет у обоих. Не подключается — включите VPN.</p>
+      <div id="coopCode"></div>
+      <div id="coopStatus"></div>
+      <button id="coopHostBtn">СОЗДАТЬ КОМНАТУ</button>
+      <input id="coopInput" maxlength="4" placeholder="КОД" autocomplete="off">
+      <button id="coopJoinBtn">ВОЙТИ ПО КОДУ</button>
+      <details id="coopSrv">
+        <summary>⚙ СВОЙ СЕРВЕР</summary>
+        <input id="coopSrvHost" placeholder="host, напр. peer.mysite.ru" autocomplete="off">
+        <input id="coopSrvPort" placeholder="порт (443)" inputmode="numeric" autocomplete="off">
+        <input id="coopSrvPath" placeholder="путь (/)" autocomplete="off">
+        <button id="coopSrvSave">СОХРАНИТЬ</button>
+        <div id="coopSrvState"></div>
+      </details>
+    </div>
+
+    <div id="coopOffline" class="hidden">
+      <p class="coopDesc">Без интернета и сервера. Оба телефона в одной Wi-Fi сети.</p>
+      <div id="offStatus">Шаг 1: хозяин жмёт «СОЗДАТЬ КОД»</div>
+      <button id="offHostBtn">1️⃣ СОЗДАТЬ КОД (я хозяин)</button>
       <textarea id="offCodeOut" readonly rows="3" placeholder="здесь появится код"></textarea>
       <button id="offCopyBtn">📋 КОПИРОВАТЬ КОД</button>
-      <textarea id="offCodeIn" rows="3" placeholder="вставь код друга"></textarea>
-      <button id="offApplyBtn">ПОДКЛЮЧИТЬ</button>
-      <div id="offStatus"></div>
+      <textarea id="offCodeIn" rows="3" placeholder="вставь сюда код друга"></textarea>
+      <button id="offApplyBtn">2️⃣ ПОДКЛЮЧИТЬ</button>
+      <p class="offHint">Хозяин: код → другу. Друг: вставляет код → получает ответ → отправляет обратно. Хозяин: вставляет ответ → ПОДКЛЮЧИТЬ.</p>
     </div>
-    <details id="coopSrv">
-      <summary>⚙ СВОЙ СЕРВЕР</summary>
-      <input id="coopSrvHost" placeholder="host, напр. peer.mysite.ru" autocomplete="off">
-      <input id="coopSrvPort" placeholder="порт (443)" inputmode="numeric" autocomplete="off">
-      <input id="coopSrvPath" placeholder="путь (/)" autocomplete="off">
-      <button id="coopSrvSave">СОХРАНИТЬ</button>
-      <div id="coopSrvState"></div>
-    </details>
+
     <button id="coopCloseBtn" style="border-color:rgba(255,90,120,.5);color:#ffb3c1;background:rgba(255,90,120,.08)">ЗАКРЫТЬ</button>
   </div>
 </div>
@@ -3179,15 +3202,23 @@ function initGame() {
       NET.els.panel.classList.remove('hidden');
       netCheckServer();
     });
-    var offT = document.getElementById('offToggle');
+    var coopTabs = document.querySelectorAll('.coopTab');
+    for (var ti = 0; ti < coopTabs.length; ti++) {
+      (function (tab) {
+        bindClick(tab, function () {
+          for (var j = 0; j < coopTabs.length; j++) coopTabs[j].classList.remove('active');
+          tab.classList.add('active');
+          var isOff = tab.getAttribute('data-mode') === 'offline';
+          document.getElementById('coopOnline').classList.toggle('hidden', isOff);
+          document.getElementById('coopOffline').classList.toggle('hidden', !isOff);
+          var box = document.querySelector('.coopBox');
+          if (box) box.scrollTop = 0;
+          if (!isOff) netCheckServer();
+        });
+      })(coopTabs[ti]);
+    }
+    var offT = true;
     if (offT) {
-      bindClick(offT, function () {
-        var body = document.getElementById('offBody');
-        body.classList.toggle('hidden');
-        if (!body.classList.contains('hidden')) {
-          offStatus('Выбери, кто хозяин: он создаёт код первым', '#ffd166');
-        }
-      });
       bindClick(document.getElementById('offHostBtn'), offHostStart);
       bindClick(document.getElementById('offCopyBtn'), offCopy);
       bindClick(document.getElementById('offApplyBtn'), offApply);
@@ -3520,7 +3551,10 @@ function initGame() {
 
   function offShowCode(code) {
     var out = document.getElementById('offCodeOut');
-    if (out) out.value = code;
+    if (out) {
+      out.value = code;
+      out.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    }
   }
 
   async function offHostStart() {

@@ -5,7 +5,7 @@
 Браузерная 3D-игра на Three.js: танковый выживач с волнами врагов, боссами, магазином и апгрейдами.
 
 **Играть:** https://r1aven15.github.io/neon-tank-3d/
-**Android APK:** [v5.5](https://github.com/r1aven15/neon-tank-3d/releases/download/v5.5/neon-tank-3d-v5.5.apk) · [всегда свежий с сайта](https://r1aven15.github.io/neon-tank-3d/neon-tank-3d.apk) · [все релизы](https://github.com/r1aven15/neon-tank-3d/releases)
+**Android APK:** [v5.6](https://github.com/r1aven15/neon-tank-3d/releases/download/v5.6/neon-tank-3d-v5.6.apk) · [всегда свежий с сайта](https://r1aven15.github.io/neon-tank-3d/neon-tank-3d.apk) · [все релизы](https://github.com/r1aven15/neon-tank-3d/releases)
 
 | Игра | APK |
 |---|---|
@@ -14,6 +14,11 @@
 > 💰 Как запустить и монетизировать: [MONETIZATION.md](MONETIZATION.md)
 
 > 🧠 Продолжаешь работу новым чатом? Смотри [HANDOFF.md](HANDOFF.md) — там весь контекст проекта, архитектура и команды.
+
+## v5.6 — панель КООП больше не обрезается
+- 📜 Панель КООП прокручивается (раньше на маленьких экранах нижние кнопки были недоступны)
+- 🗂 Две вкладки **ОНЛАЙН / ОФЛАЙН** — всё влезает без прокрутки даже на 360×640
+- 📋 Автоскролл к появившемуся коду
 
 ## v5.5 — офлайн-кооп по локальному Wi-Fi
 - 📴 **Без интернета и сервера**: обмен кодами вручную через мессенджер

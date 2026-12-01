@@ -3,11 +3,22 @@
 > Этот файл — «сохранёнка» проекта. Открой новый чат, прикрепи/процитируй его (или дай агенту путь/ссылку),
 > и работа продолжится с того же места без потери контекста.
 
-**Актуально на:** 2026-11-30 · **Версия:** v5.5 · **versionCode:** 30
+**Актуально на:** 2026-11-30 · **Версия:** v5.6 · **versionCode:** 31
 
 ---
 
 ## 0. v4.0 — что добавлено (свежее)
+
+### v5.6 — фикс обрезанной панели КООП
+**Причина бага:** `#coopPanel` — `position:fixed` без `overflow`, `.coopBox` без `max-height` →
+на экранах ниже ~700px нижние кнопки (и поля офлайн-кода) были недоступны, скролла не было.
+**Фикс:** `#coopPanel { align-items:flex-start; overflow-y:auto }`, `.coopBox { margin:auto;
+max-height:calc(100vh-20px); overflow-y:auto; touch-action:pan-y }` (100dvh вторым объявлением).
+**Вкладки:** `.coopTab[data-mode]` → `#coopOnline` / `#coopOffline`, обе секции влезают в 360×640 (516px).
+**Мелкие фиксы:** `#coopOnline.hidden` не было в CSS (обе секции показывались одновременно);
+`#offBody textarea` переименован в `#coopOffline textarea` (поле кода было белым).
+**Сборка:** JDK 17 теперь в `/workspace/tools/jdk-17.0.21.1+2`, шим zip — `/workspace/tools/zip`,
+playwright — `/workspace/.pylib` (`PYTHONPATH=/workspace/.pylib`). Окружение чистит `/tmp` между сессиями.
 
 ### v5.5 — офлайн-кооп (локальный Wi-Fi, без сервера)
 **`OFF`** = {pc, dc, stage, cands}. Поток: хост `offHostStart()` → offer-код; гость `offGuestAnswer(code)`
