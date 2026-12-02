@@ -1216,7 +1216,7 @@
   <div id="promoStatus" class="promoStatus"></div>
   <button class="primary" id="setResetBtn" style="margin-top:8px;border-color:#ff5a78;color:#ffd6dd;background:rgba(255,60,90,0.18);box-shadow:none">СБРОСИТЬ ПРОГРЕСС</button>
   <button class="primary" id="setBackBtn" style="margin-top:6px">← НАЗАД</button>
-  <div class="ver">NEON TANK 3D · v6.1</div>
+  <div class="ver">NEON TANK 3D · v6.2</div>
 </div>
 
 <div id="adOverlay" class="hidden">
@@ -1785,6 +1785,29 @@ var AudioEngine = (function() {
     o.connect(og); og.connect(sfxBus); o.start(t); o.stop(t + 0.52);
   }
 
+  function thunder() {
+    if (!live()) return;
+    var t = ctx.currentTime;
+    var n = ctx.createBufferSource(); n.buffer = noiseBuf;
+    var f = ctx.createBiquadFilter(); f.type = 'lowpass';
+    f.frequency.setValueAtTime(420, t);
+    f.frequency.exponentialRampToValueAtTime(70, t + 1.6);
+    var g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(0.3, t + 0.12);
+    g.gain.exponentialRampToValueAtTime(0.001, t + 1.7);
+    n.connect(f); f.connect(g); g.connect(sfxBus); g.connect(revSend);
+    n.start(t); n.stop(t + 1.75);
+
+    var o = ctx.createOscillator(), og = ctx.createGain();
+    o.type = 'sine';
+    o.frequency.setValueAtTime(52, t);
+    o.frequency.exponentialRampToValueAtTime(28, t + 1.3);
+    og.gain.setValueAtTime(0.16, t);
+    og.gain.exponentialRampToValueAtTime(0.001, t + 1.4);
+    o.connect(og); og.connect(sfxBus); o.start(t); o.stop(t + 1.45);
+  }
+
   function wood() {
     if (!live()) return;
     var t = ctx.currentTime;
@@ -2093,7 +2116,7 @@ var AudioEngine = (function() {
       if (!bpm || bpm === BPM) return;
       BPM = bpm; stepDur = 60 / BPM / 4;
     },
-    wave: wave, combo: combo, burn: burn, impact: impact,
+    wave: wave, combo: combo, burn: burn, impact: impact, thunder: thunder,
     rail: rail, pauseSfx: pauseSfx, minePlace: minePlace, freeze: freeze
   };
 })();
@@ -4675,6 +4698,8 @@ function initGame() {
 
     // горизонт: у каждой локации своя тема
     buildHorizon(loc);
+    buildDestructibles(loc);
+    buildWeather(loc);
     for (var oi = 0; oi < (loc === 'space' ? 0 : 26); oi++) {
       var oAng = rand(0, Math.PI * 2), oRad = rand(24, 82);
       buildTree(Math.cos(oAng) * oRad, Math.sin(oAng) * oRad, rand(0.8, 1.5), loc);
@@ -5545,6 +5570,289 @@ function initGame() {
       themeProps.push({ type: 'flicker', mesh: sign, base: 1, phase: s2 * 1.1, mat: true });
     }
     for (var r3 = 0; r3 < 10; r3++) addRiser(0xff44cc, 0.4, 34 + (r3 % 4) * 7, 0.5, 12, 0.9, 0.42);
+  }
+
+  // ===== РАЗРУШАЕМЫЕ ОБЪЕКТЫ: неон-вывески (город), бочки (лава) =====
+  var destructibles = [];
+
+  function clearDestructibles() {
+    for (var i = 0; i < destructibles.length; i++) {
+      scene.remove(destructibles[i].group);
+      disposeObject(destructibles[i].group);
+    }
+    destructibles.length = 0;
+  }
+
+  function buildDestructibles(loc) {
+    clearDestructibles();
+    if (loc === 'city') {
+      var poleMat = new THREE.MeshStandardMaterial({ color: 0x1a1a26, roughness: 0.7, metalness: 0.6 });
+      for (var i = 0; i < 6; i++) {
+        var ang = (i / 6) * Math.PI * 2 + 0.4;
+        var rad = 13 + (i % 3) * 9;
+        var x = Math.cos(ang) * rad, z = Math.sin(ang) * rad;
+        var col = (i % 2) ? 0xff00cc : 0x00e5ff;
+        var grp = new THREE.Group();
+        var pole = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.3, 3.6, 8), poleMat);
+        pole.position.y = 1.8; pole.castShadow = true; grp.add(pole);
+        var board = new THREE.Mesh(
+          new THREE.BoxGeometry(5.6, 2.0, 0.26),
+          new THREE.MeshBasicMaterial({ color: col, fog: false, transparent: true, opacity: 0.9 })
+        );
+        board.position.y = 4.5; grp.add(board);
+        var frame = new THREE.Mesh(
+          new THREE.BoxGeometry(5.95, 2.35, 0.12),
+          new THREE.MeshBasicMaterial({ color: 0x08080f, fog: false })
+        );
+        frame.position.set(0, 4.5, -0.14); grp.add(frame);
+        var glow = bgGlowSpr(col, 5.4, 0.5);
+        glow.position.y = 4.5; grp.add(glow);
+        grp.position.set(x, 0, z);
+        grp.rotation.y = Math.atan2(-x, -z);
+        scene.add(grp);
+        destructibles.push({
+          group: grp, type: 'sign', hp: 8, maxHp: 8, x: x, z: z, w: 3.0, h: 6.1,
+          board: board, glow: glow, col: col, fall: 0, dead: false
+        });
+      }
+    } else if (loc === 'lava') {
+      var bMat = new THREE.MeshStandardMaterial({
+        color: 0xa8240c, roughness: 0.55, metalness: 0.45,
+        emissive: 0x3a0800, emissiveIntensity: 0.7
+      });
+      var stripeMat = new THREE.MeshBasicMaterial({ color: 0xffcc22, fog: false });
+      for (var b2 = 0; b2 < 7; b2++) {
+        var ba = (b2 / 7) * Math.PI * 2 + 1.1;
+        var br = 11 + (b2 % 3) * 9;
+        var bx = Math.cos(ba) * br, bz = Math.sin(ba) * br;
+        var bg = new THREE.Group();
+        var body = new THREE.Mesh(new THREE.CylinderGeometry(1.05, 1.05, 2.4, 12), bMat);
+        body.position.y = 1.2; body.castShadow = true; bg.add(body);
+        var stripe = new THREE.Mesh(new THREE.CylinderGeometry(1.08, 1.08, 0.4, 12), stripeMat);
+        stripe.position.y = 1.55; bg.add(stripe);
+        var cap = new THREE.Mesh(new THREE.CylinderGeometry(0.6, 0.6, 0.2, 10), stripeMat);
+        cap.position.y = 2.45; bg.add(cap);
+        bg.position.set(bx, 0, bz);
+        scene.add(bg);
+        destructibles.push({
+          group: bg, type: 'barrel', hp: 4, maxHp: 4, x: bx, z: bz, w: 1.8, h: 3.0,
+          col: 0xff6600, fall: 0, dead: false
+        });
+      }
+    }
+  }
+
+  function destroyDestructible(d) {
+    if (d.dead) return;
+    d.dead = true;
+    var p = new THREE.Vector3(d.x, 1.0, d.z);
+    if (d.type === 'barrel') {
+      spawnExplosion(p.clone(), 0xff6600, 6.5);
+      spawnDebris(p.clone(), 0xa8240c, 12, 0.8);
+      AudioEngine.explosion();
+      shakeTime = Math.max(shakeTime, 0.55);
+      for (var e = enemies.length - 1; e >= 0; e--) {
+        var en = enemies[e];
+        if (en.hp > 0 && en.mesh.position.distanceTo(p) < 11) skinHit(en, 90);
+      }
+      game.score += 150;
+      game.coins += 12;
+      scene.remove(d.group);
+      disposeObject(d.group);
+      showToast('💥 БОЧКА ВЗОРВАЛАСЬ!');
+      for (var j = 0; j < destructibles.length; j++) {
+        var o = destructibles[j];
+        if (o !== d && !o.dead && o.type === 'barrel') {
+          var dx2 = o.x - d.x, dz2 = o.z - d.z;
+          if (dx2 * dx2 + dz2 * dz2 < 64) destroyDestructible(o);
+        }
+      }
+    } else {
+      d.fall = 0.001;
+      spawnDebris(p.clone().setY(4.4), d.col, 10, 0.6);
+      AudioEngine.wood();
+      game.score += 120;
+      game.coins += 25;
+      showToast('🪧 ВЫВЕСКА ПОГАСЛА · +25 🪙');
+    }
+  }
+
+  function updateDestructibles(dt) {
+    for (var i = 0; i < destructibles.length; i++) {
+      var d = destructibles[i];
+      if (d.type === 'sign' && d.fall > 0) {
+        d.fall = Math.min(1.2, d.fall + dt * 1.8);
+        d.group.rotation.z = -d.fall * 1.45;
+        var op = Math.max(0, 0.9 - d.fall * 0.9);
+        d.board.material.opacity = op;
+        if (d.glow && d.glow.material) d.glow.material.opacity = op * 0.5;
+        if (d.fall >= 1.2 && !d.landed) {
+          d.landed = true;
+          spawnDebris(new THREE.Vector3(d.x, 0.6, d.z), d.col, 6, 0.5);
+        }
+      } else if (d.type === 'barrel' && !d.dead) {
+        var pulse = 0.75 + 0.25 * Math.sin(animTime * 3 + d.x);
+        d.group.children[0].material.emissiveIntensity = 0.45 + pulse * 0.35;
+      }
+    }
+  }
+
+  // ===== ПОГОДА =====
+  var weather = { type: null, pts: null, adGroup: null, ads: [], count: 0, spd: null,
+    wind: 0, top: 30, flash: 0, flashT: 6, el: null };
+
+  function clearWeather() {
+    if (weather.pts) { scene.remove(weather.pts); disposeObject(weather.pts); }
+    if (weather.adGroup) { scene.remove(weather.adGroup); disposeObject(weather.adGroup); }
+    weather.pts = null; weather.adGroup = null; weather.ads.length = 0;
+    weather.type = null; weather.flash = 0;
+    if (weather.el) weather.el.style.opacity = '0';
+  }
+
+  function makeStreakTex(rgb) {
+    var c = document.createElement('canvas'); c.width = 8; c.height = 32;
+    var g = c.getContext('2d');
+    var gr = g.createLinearGradient(0, 0, 0, 32);
+    gr.addColorStop(0, 'rgba(' + rgb + ',0)');
+    gr.addColorStop(0.45, 'rgba(' + rgb + ',0.95)');
+    gr.addColorStop(1, 'rgba(' + rgb + ',0)');
+    g.fillStyle = gr; g.fillRect(2, 0, 4, 32);
+    return new THREE.CanvasTexture(c);
+  }
+
+  function makeSoftDotTex() {
+    var c = document.createElement('canvas'); c.width = 32; c.height = 32;
+    var g = c.getContext('2d');
+    var gr = g.createRadialGradient(16, 16, 0, 16, 16, 16);
+    gr.addColorStop(0, 'rgba(255,255,255,1)');
+    gr.addColorStop(0.45, 'rgba(255,255,255,0.65)');
+    gr.addColorStop(1, 'rgba(255,255,255,0)');
+    g.fillStyle = gr; g.fillRect(0, 0, 32, 32);
+    return new THREE.CanvasTexture(c);
+  }
+
+  function makeHoloTex(idx) {
+    var c = document.createElement('canvas'); c.width = 256; c.height = 128;
+    var g = c.getContext('2d');
+    var col = (idx % 2) ? '#ff3ad6' : '#3ae8ff';
+    g.fillStyle = col;
+    g.globalAlpha = 0.14; g.fillRect(4, 4, 248, 120);
+    g.globalAlpha = 1;
+    g.strokeStyle = col; g.lineWidth = 7;
+    g.strokeRect(8, 8, 240, 112);
+    for (var l = 0; l < 4; l++) {
+      g.globalAlpha = 0.9;
+      g.fillRect(26, 24 + l * 24, 70 + Math.random() * 130, 14);
+    }
+    g.globalAlpha = 1;
+    g.beginPath(); g.arc(214, 40, 16, 0, 7); g.stroke();
+    g.fillRect(120, 82, 70, 12);
+    return new THREE.CanvasTexture(c);
+  }
+
+  function buildHoloAds() {
+    weather.adGroup = new THREE.Group();
+    for (var i = 0; i < 6; i++) {
+      var mat = new THREE.MeshBasicMaterial({
+        map: makeHoloTex(i), transparent: true, opacity: 0.8, fog: false,
+        side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending
+      });
+      var ad = new THREE.Mesh(new THREE.PlaneGeometry(17, 8.5), mat);
+      var rad = rand(40, 82), ang = rand(0, 6.28), y = rand(8, 17);
+      ad.position.set(Math.cos(ang) * rad, y, Math.sin(ang) * rad);
+      weather.adGroup.add(ad);
+      weather.ads.push({ mesh: ad, ang: ang, rad: rad, y: y, spd: 0.05 + Math.random() * 0.09 });
+    }
+    scene.add(weather.adGroup);
+  }
+
+  function buildWeather(loc) {
+    clearWeather();
+    if (!weather.el) {
+      weather.el = document.createElement('div');
+      weather.el.id = 'weatherFlash';
+      weather.el.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:6;opacity:0;' +
+        'background:radial-gradient(circle at 50% 18%, rgba(190,255,110,.6), rgba(90,200,0,.18) 42%, rgba(0,0,0,0) 72%)';
+      document.body.appendChild(weather.el);
+    }
+    if (loc === 'city') { weather.type = 'holo'; buildHoloAds(); return; }
+    var cfg = null;
+    if (loc === 'toxic') cfg = { n: 760, rgb: '215,255,110', size: 0.95, streak: true, lo: 24, hi: 38, wind: 2.6, op: 0.9 };
+    else if (loc === 'snow') cfg = { n: 560, rgb: '255,255,255', size: 0.9, streak: false, lo: 2.2, hi: 4.6, wind: 1.6, op: 0.9 };
+    else if (loc === 'desert') cfg = { n: 430, rgb: '240,215,160', size: 0.8, streak: false, lo: 1.2, hi: 2.8, wind: 7, op: 0.55 };
+    if (!cfg) return;
+
+    weather.type = loc;
+    weather.count = cfg.n;
+    weather.wind = cfg.wind;
+    weather.top = 30;
+    var pos = new Float32Array(cfg.n * 3);
+    var spd = new Float32Array(cfg.n);
+    for (var i = 0; i < cfg.n; i++) {
+      pos[i * 3] = rand(-46, 46);
+      pos[i * 3 + 1] = rand(0, weather.top);
+      pos[i * 3 + 2] = rand(-46, 46);
+      spd[i] = rand(cfg.lo, cfg.hi);
+    }
+    var geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    var mat = new THREE.PointsMaterial({
+      map: cfg.streak ? makeStreakTex(cfg.rgb) : makeSoftDotTex(),
+      color: new THREE.Color('rgb(' + cfg.rgb + ')'),
+      size: cfg.size, sizeAttenuation: true, transparent: true, opacity: cfg.op,
+      depthWrite: false, fog: true, blending: THREE.AdditiveBlending
+    });
+    weather.pts = new THREE.Points(geo, mat);
+    weather.pts.frustumCulled = false;
+    weather.spd = spd;
+    scene.add(weather.pts);
+    if (loc === 'toxic') weather.flashT = 4 + Math.random() * 4;
+  }
+
+  function updateWeather(dt) {
+    var w = weather;
+    if (w.el && w.flash > 0) {
+      w.flash = Math.max(0, w.flash - dt * 2.6);
+      w.el.style.opacity = (w.flash * 0.8).toFixed(2);
+    }
+    if (w.type === 'toxic') {
+      w.flashT -= dt;
+      if (w.flashT <= 0) {
+        w.flashT = 6 + Math.random() * 9;
+        w.flash = 1;
+        AudioEngine.thunder();
+      }
+    }
+    if (w.pts) {
+      var pos = w.pts.geometry.attributes.position;
+      var n = w.count, top = w.top, wind = w.wind;
+      for (var i = 0; i < n; i++) {
+        var y = pos.getY(i) - w.spd[i] * dt;
+        var x = pos.getX(i) + wind * dt;
+        if (y < 0) {
+          y = top + Math.random() * 6;
+          x = rand(-46, 46);
+          pos.setZ(i, rand(-46, 46));
+        }
+        if (x > 48) x -= 96;
+        pos.setY(i, y);
+        pos.setX(i, x);
+      }
+      pos.needsUpdate = true;
+    }
+    if (w.ads.length) {
+      for (var a = 0; a < w.ads.length; a++) {
+        var ad = w.ads[a];
+        ad.ang += ad.spd * dt;
+        ad.mesh.position.set(
+          Math.cos(ad.ang) * ad.rad,
+          ad.y + Math.sin(ad.ang * 2 + a) * 1.2,
+          Math.sin(ad.ang) * ad.rad
+        );
+        ad.mesh.lookAt(camera.position.x, ad.mesh.position.y, camera.position.z);
+        ad.mesh.material.opacity = 0.45 + 0.35 * Math.abs(Math.sin(ad.ang * 2.4 + a));
+      }
+    }
   }
 
   function buildGreenLife(accent) {
@@ -10305,6 +10613,8 @@ function initGame() {
     bgClock += dt;
     if (backdrop.children.length) updateBackdrop(bgClock);
     updateBirds(bgClock, dt);
+    updateWeather(dt);
+    updateDestructibles(dt);
 
     for (var bli = 0; bli < boomLights.length; bli++) {
       var bl = boomLights[bli];
@@ -10732,6 +11042,23 @@ function initGame() {
         if (mdx2 * mdx2 + mdz2 * mdz2 < mtn.r * mtn.r && b.mesh.position.y < 9) {
           spawnExplosion(b.mesh.position.clone(), 0xbbbbbb, 0.5);
           hit = true;
+          break;
+        }
+      }
+      if (hit) { scene.remove(b.mesh); bullets.splice(bi, 1); continue; }
+
+      // Вывески и бочки
+      for (var dji = 0; dji < destructibles.length; dji++) {
+        var dob = destructibles[dji];
+        if (dob.dead || dob.type === 'sign' && dob.fall > 0) continue;
+        var ddx = b.mesh.position.x - dob.x;
+        var ddz = b.mesh.position.z - dob.z;
+        if (Math.abs(ddx) < dob.w && Math.abs(ddz) < dob.w && b.mesh.position.y < dob.h) {
+          dob.hp -= dmgTotal(b);
+          spawnExplosion(b.mesh.position.clone(), dob.col, 0.7);
+          AudioEngine.impact();
+          hit = true;
+          if (dob.hp <= 0) destroyDestructible(dob);
           break;
         }
       }
