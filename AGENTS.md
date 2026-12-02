@@ -104,5 +104,17 @@ daily streak, ×3 за рекламу, локации за дни/алмазы) 
 - Перед выдачей: `node --check` + Playwright-прогон + скриншоты + сборка APK.
 - Версии: фичи → minor (6.2, 6.3…), versionCode +1.
 
+## Бэкапы (проект не потеряется)
+| Что | Где |
+|---|---|
+| Исходник в GitHub Pages | `game.html` / `index.html` в https://github.com/r1aven15/neon-tank-3d |
+| Полный архив (игра + android + dist + docs) | https://github.com/r1aven15/neon-tank-3d/releases/download/v6.2/neon-tank-3d-v6.2-src.zip |
+| Локальная копия архива | `/workspace/backups/neon-tank-3d-v6.2-src.zip` |
+| Локальный git проекта | `/workspace/project/.git` (ветка `master`, коммиты по версиям) |
+| Клон Pages | `/workspace/.pages-repo` (ветка `main`, синхронизирован с GitHub) |
+
+Контроль целостности: `md5sum super3dtank.html` должен совпадать с `.pages-repo/game.html`
+(на v6.2 — `c0f1888751175c48ab3d2fa30a2222b5`).
+
 ## Текущая версия
 **v6.2** · versionCode **37** — разрушаемые вывески/бочки + погода по локациям (см. HANDOFF.md).
